@@ -26,8 +26,8 @@ layui.define('component', function (exports) {
         var elemItem = $(this).find('.layui-colla-item');
         elemItem.each(function () {
           var othis = $(this);
-          var elemTitle = othis.find('.layui-colla-title');
-          var elemCont = othis.find('.layui-colla-content');
+          var elemTitle = othis.children('.layui-colla-title');
+          var elemCont = othis.children('.layui-colla-content');
           var isNone = elemCont.css('display') === 'none';
           var clickEventName = 'click.lay_collapse_click';
 
