@@ -132,6 +132,12 @@ layui.define(
       return laytpl(template, opts.tplOptions).render(data);
     };
 
+    // 从 HTML 片段中提取纯文本（此处使用 DOMParser，以避免解析阶段执行注入代码）
+    var parseHtmlText = function (html) {
+      return new DOMParser().parseFromString(String(html), 'text/html').body
+        .textContent;
+    };
+
     // 获取列的转义配置
     var getColEscape = function (item3, options) {
       return 'escape' in item3 ? item3.escape : options.escape;
@@ -166,7 +172,7 @@ layui.define(
       }
 
       // 是否只返回文本
-      return obj.text ? $('<div>' + content + '</div>').text() : content;
+      return obj.text ? parseHtmlText(content) : content;
     };
 
     // 字符
@@ -307,7 +313,7 @@ layui.define(
         '                     {{# if(!item2.field){ }} layui-table-col-special{{# } }}"',
 
         // 标题属性
-        "              {{# if(item2.title){ }} title=\"{{ layui.$('<div>' + item2.title + '</div>').text() }}\"{{# } }}>",
+        '              {{# if(item2.title){ }} title="{{ layui.table.parseHtmlText(item2.title) }}"{{# } }}>',
 
         // 单元格内容容器
         '            <div class="layui-table-cell',
@@ -1616,7 +1622,11 @@ layui.define(
               var count = res[response.countName];
               var pages = Math.ceil(count / options.limit) || 1;
               if (curr > pages) {
-                curr = pages;
+                // 页码越界时，同步修正页码状态并以修正后的页码重新拉取数据
+                that.page = curr = pages;
+                layui.type(options.page) === 'object' &&
+                  (options.page.curr = curr);
+                return that.pullData(curr, opts);
               }
               that.totalRow = res[response.totalRowName];
               (that.renderData({
@@ -1660,6 +1670,14 @@ layui.define(
       } else if (layui.type(options.data) === 'array') {
         //已知数据
         res = {};
+        if (options.page) {
+          // 当前页不能超过总页数
+          var pages = Math.ceil(options.data.length / options.limit) || 1;
+          if (curr > pages) {
+            that.page = curr = pages;
+            layui.type(options.page) === 'object' && (options.page.curr = curr);
+          }
+        }
         var startLimit = curr * options.limit - options.limit;
         var newData = options.data.concat();
 
@@ -2140,7 +2158,7 @@ layui.define(
         item3.field &&
           that.dataTotal.push({
             field: item3.field,
-            total: $('<div>' + tdContent + '</div>').text()
+            total: parseHtmlText(tdContent)
           });
 
         // td 容器
@@ -4344,6 +4362,9 @@ layui.define(
       delete data[table.config.disabledName];
       return data;
     };
+
+    // 从 HTML 片段中提取纯文本
+    table.parseHtmlText = parseHtmlText;
 
     // 自动完成渲染
     $(function () {

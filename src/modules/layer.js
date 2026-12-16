@@ -1609,6 +1609,8 @@
     var layero = $('#' + doms[0] + index);
     var shadeo = $('#' + doms.SHADE + index);
     var contentElem = layero.find('.layui-layer-content');
+    // 仅最小化或最大化过的层才存在还原状态记录
+    if (!layero.attr('area')) return;
     var area = layero.attr('area').split(',');
     var type = layero.attr('type');
     var options = layero.data('config') || {};
@@ -1816,17 +1818,31 @@
       type = null;
     }
     var domsElem = $('.' + doms[0]);
-    $.each(domsElem, function (_index) {
+
+    // 先确定最后一个匹配的层，确保回调不被丢失
+    var lastMatchedElem = null;
+    $.each(domsElem, function () {
+      var othis = $(this);
+      if (type ? othis.attr('type') === type : 1) {
+        lastMatchedElem = othis;
+      }
+    });
+
+    if (!lastMatchedElem) {
+      typeof callback === 'function' && callback();
+      return;
+    }
+
+    $.each(domsElem, function () {
       var othis = $(this);
       var is = type ? othis.attr('type') === type : 1;
       is &&
         layer.close(
           othis.attr('times'),
-          _index === domsElem.length - 1 ? callback : null
+          othis[0] === lastMatchedElem[0] ? callback : null
         );
       is = null;
     });
-    if (domsElem.length === 0) typeof callback === 'function' && callback();
   };
 
   // 根据弹层类型关闭最近打开的层
@@ -1878,15 +1894,24 @@
 
     if (options.area) {
       var area = options.area;
-      style = 'style="width: ' + area[0] + '; height: ' + area[1] + ';"';
+      // 转义尺寸值，防止拼接进 style 属性时被注入
+      style =
+        'style="width: ' +
+        lay.escape(area[0]) +
+        '; height: ' +
+        lay.escape(area[1]) +
+        ';"';
       delete options.area;
     }
     if (options.placeholder) {
-      placeholder = ' placeholder="' + options.placeholder + '"';
+      // 转义占位符，防止拼接进属性时被注入
+      placeholder = ' placeholder="' + lay.escape(options.placeholder) + '"';
     }
     var prompt;
+    // 仅支持任意原生 input 类型，并进行安全转义
+    var formType = lay.escape(String(options.formType || 'text'));
     var content =
-      options.formType == 'textarea'
+      formType === 'textarea'
         ? '<textarea class="layui-layer-input"' +
           style +
           placeholder +
@@ -1894,7 +1919,7 @@
         : (function () {
             return (
               '<input type="' +
-              (options.formType || 'text') +
+              formType +
               '" class="layui-layer-input"' +
               placeholder +
               '>'

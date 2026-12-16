@@ -117,7 +117,11 @@
       }
 
       for (var key in source) {
-        if (!Object.prototype.hasOwnProperty.call(source, key)) continue; // 仅处理自有属性
+        // 仅处理自有属性
+        if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+
+        // 防止通过 `__proto__` 修改目标对象的原型
+        if (key === '__proto__') continue;
 
         var targetValue = target[key];
         var sourceValue = source[key];
@@ -865,7 +869,7 @@
         if (typeof target === 'string') {
           var targetElements = document.querySelectorAll(target);
           for (var j = 0; j < targetElements.length; j++) {
-            var targetEl = targetElements[i];
+            var targetEl = targetElements[j];
             if (
               targetEl === eventTarget ||
               eventPath.indexOf(targetEl) !== -1
