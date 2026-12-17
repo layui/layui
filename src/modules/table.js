@@ -1623,11 +1623,7 @@ layui.define(
               var count = res[response.countName];
               var pages = Math.ceil(count / options.limit) || 1;
               if (curr > pages) {
-                // 页码越界时，同步修正页码状态并以修正后的页码重新拉取数据
-                that.page = curr = pages;
-                layui.type(options.page) === 'object' &&
-                  (options.page.curr = curr);
-                return that.pullData(curr, opts);
+                curr = pages;
               }
               that.totalRow = res[response.totalRowName];
               (that.renderData({
@@ -1671,14 +1667,6 @@ layui.define(
       } else if (layui.type(options.data) === 'array') {
         //已知数据
         res = {};
-        if (options.page) {
-          // 当前页不能超过总页数
-          var pages = Math.ceil(options.data.length / options.limit) || 1;
-          if (curr > pages) {
-            that.page = curr = pages;
-            layui.type(options.page) === 'object' && (options.page.curr = curr);
-          }
-        }
         var startLimit = curr * options.limit - options.limit;
         var newData = options.data.concat();
 
