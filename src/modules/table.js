@@ -132,10 +132,11 @@ layui.define(
       return laytpl(template, opts.tplOptions).render(data);
     };
 
-    // 从 HTML 片段中提取纯文本（此处使用 DOMParser，以避免解析阶段执行注入代码）
+    // 从 HTML 片段中提取纯文本
     var parseHtmlText = function (html) {
-      return new DOMParser().parseFromString(String(html), 'text/html').body
-        .textContent;
+      var doc = document.implementation.createHTMLDocument('');
+      doc.body.innerHTML = String(html);
+      return doc.body.textContent;
     };
 
     // 获取列的转义配置

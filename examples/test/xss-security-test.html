@@ -2712,6 +2712,7 @@
                   run: function () {
                     var index = layer.prompt(
                       {
+                        formType: 2,
                         area: [PAYLOAD.attr, '300px'],
                         id: 'sec-prompt-area'
                       },
@@ -2722,9 +2723,16 @@
                     try {
                       results = judge([
                         assert.truthy(!!wrapper, 'prompt 浮层已挂载'),
+                        assert.truthy(
+                          !!(
+                            wrapper &&
+                            wrapper.querySelector('textarea.layui-layer-input')
+                          ),
+                          'formType: 2 渲染为 textarea'
+                        ),
                         assert.attr(
                           wrapper,
-                          'input.layui-layer-input',
+                          'textarea.layui-layer-input',
                           'data-xss',
                           null
                         ),

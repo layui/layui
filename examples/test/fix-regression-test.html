@@ -381,7 +381,8 @@
             title: 'table 表格',
             desc:
               '页码越界时收敛到最后一页并同步修正页码状态；远程数据以修正后的' +
-              '页码重新拉取；表头 <code>title</code> 属性取纯文本，单元格仍按 HTML 渲染。',
+              '页码重新拉取；表头 <code>title</code> 属性取纯文本并保留开头空白，' +
+              '单元格仍按 HTML 渲染。',
             cases: [
               {
                 id: 'page-clamp-local',
@@ -507,6 +508,14 @@
                       assert.truthy(
                         html === '<b>姓名</b>',
                         '单元格仍按 HTML 渲染'
+                      ),
+                      assert.truthy(
+                        table.parseHtmlText('  Alice') === '  Alice',
+                        '纯文本提取保留开头空白'
+                      ),
+                      assert.truthy(
+                        table.parseHtmlText('A &amp; B') === 'A & B',
+                        'HTML 实体正常解码'
                       )
                     ]);
                   });

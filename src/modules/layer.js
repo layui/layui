@@ -1,6 +1,7 @@
 /**
  * layer
  * 通用 Web 弹出层组件
+ * layer 组件已完全集成到 Layui 中，单独版本已不做同步维护。
  */
 //@ts-ignore
 (function (window) {
