@@ -386,7 +386,7 @@
               {
                 id: 'header-title-plain-text',
                 title: '表头 title 属性取纯文本，单元格仍按 HTML 渲染',
-                anchors: ['table.js#parseHtmlText', 'cols.title'],
+                anchors: ['lay.js#parseHtmlText', 'cols.title'],
                 run: function () {
                   var elem = $('<table></table>');
                   $('body').append(elem);
@@ -412,11 +412,11 @@
                         '单元格仍按 HTML 渲染'
                       ),
                       assert.truthy(
-                        table.parseHtmlText('  Alice') === '  Alice',
+                        lay.parseHtmlText('  Alice') === '  Alice',
                         '纯文本提取保留开头空白'
                       ),
                       assert.truthy(
-                        table.parseHtmlText('A &amp; B') === 'A & B',
+                        lay.parseHtmlText('A &amp; B') === 'A & B',
                         'HTML 实体正常解码'
                       )
                     ]);

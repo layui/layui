@@ -132,13 +132,6 @@ layui.define(
       return laytpl(template, opts.tplOptions).render(data);
     };
 
-    // 从 HTML 片段中提取纯文本
-    var parseHtmlText = function (html) {
-      var doc = document.implementation.createHTMLDocument('');
-      doc.body.innerHTML = String(html);
-      return doc.body.textContent;
-    };
-
     // 获取列的转义配置
     var getColEscape = function (item3, options) {
       return 'escape' in item3 ? item3.escape : options.escape;
@@ -173,7 +166,7 @@ layui.define(
       }
 
       // 是否只返回文本
-      return obj.text ? parseHtmlText(content) : content;
+      return obj.text ? lay.parseHtmlText(content) : content;
     };
 
     // 字符
@@ -314,7 +307,7 @@ layui.define(
         '                     {{# if(!item2.field){ }} layui-table-col-special{{# } }}"',
 
         // 标题属性
-        '              {{# if(item2.title){ }} title="{{ layui.table.parseHtmlText(item2.title) }}"{{# } }}>',
+        '              {{# if(item2.title){ }} title="{{ layui.lay.parseHtmlText(item2.title) }}"{{# } }}>',
 
         // 单元格内容容器
         '            <div class="layui-table-cell',
@@ -2147,7 +2140,7 @@ layui.define(
         item3.field &&
           that.dataTotal.push({
             field: item3.field,
-            total: parseHtmlText(tdContent)
+            total: lay.parseHtmlText(tdContent)
           });
 
         // td 容器
@@ -4351,9 +4344,6 @@ layui.define(
       delete data[table.config.disabledName];
       return data;
     };
-
-    // 从 HTML 片段中提取纯文本
-    table.parseHtmlText = parseHtmlText;
 
     // 自动完成渲染
     $(function () {

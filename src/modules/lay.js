@@ -999,6 +999,17 @@
   };
 
   /**
+   * 从 HTML 片段中提取纯文本
+   * @param {string} html - 含 HTML 标签的字符串
+   * @returns {string} - 提取后的纯文本
+   */
+  lay.parseHtmlText = function (html) {
+    var doc = document.implementation.createHTMLDocument('');
+    doc.body.innerHTML = String(html);
+    return doc.body.textContent;
+  };
+
+  /**
    * 判断链接是否为可安全跳转的地址
    * 用于拦截 `javascript:`、`data:` 等非安全协议
    * @param {string} href - 链接地址
