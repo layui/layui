@@ -94,8 +94,8 @@ jobs:
             echo "prerelease=false" >> $GITHUB_OUTPUT
           fi
 
-          # 预览版发布到同名 tag（alpha/beta/rc）
-          NPM_DIST_TAG=$(node -p "const v = require('./package.json').version; v.includes('-') ? (v.match(/-([a-z][a-z0-9]*)/i)?.[1] ?? 'next') : 'latest'")
+          # 主版本预览版使用 next，其他预览版使用 beta，正式版使用 latest
+          NPM_DIST_TAG=$(node -p "const v = require('./package.json').version.split('+')[0]; !v.includes('-') ? 'latest' : /^\d+\.0\.0-/.test(v) ? 'next' : 'beta'")
           echo "NPM_DIST_TAG=$NPM_DIST_TAG" >> $GITHUB_ENV
 
       - name: Create Zip File
