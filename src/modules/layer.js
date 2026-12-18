@@ -1157,7 +1157,7 @@
     if (config.type == 2) {
       layero.find('iframe').each(function () {
         var iframe = $(this);
-        iframe.one('load', function () {
+        iframe.on('load', function () {
           iframe.removeClass('layui-layer-load');
           config.success && config.success(layero, that.index, that);
         });
