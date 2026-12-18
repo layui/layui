@@ -166,7 +166,7 @@ layui.define(
       }
 
       // 是否只返回文本
-      return obj.text ? $('<div>' + content + '</div>').text() : content;
+      return obj.text ? lay.parseHtmlText(content) : content;
     };
 
     // 字符
@@ -307,7 +307,7 @@ layui.define(
         '                     {{# if(!item2.field){ }} layui-table-col-special{{# } }}"',
 
         // 标题属性
-        "              {{# if(item2.title){ }} title=\"{{ layui.$('<div>' + item2.title + '</div>').text() }}\"{{# } }}>",
+        '              {{# if(item2.title){ }} title="{{ layui.lay.parseHtmlText(item2.title) }}"{{# } }}>',
 
         // 单元格内容容器
         '            <div class="layui-table-cell',
@@ -2140,7 +2140,7 @@ layui.define(
         item3.field &&
           that.dataTotal.push({
             field: item3.field,
-            total: $('<div>' + tdContent + '</div>').text()
+            total: lay.parseHtmlText(tdContent)
           });
 
         // td 容器

@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>缺陷修复回归测试 - layui</title>
+    <link rel="stylesheet" href="../../src/css/layui.css" />
+    <style>
+      body {
+        background: #f7f8fa;
+        padding: 24px;
+      }
+
+      .frt-wrap {
+        max-width: 960px;
+        margin: 0 auto;
+      }
+
+      .frt-title {
+        margin: 0 0 4px;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      .frt-desc {
+        margin: 0 0 16px;
+        color: #767b83;
+        font-size: 13px;
+      }
+
+      .frt-summary {
+        margin-bottom: 16px;
+        padding: 10px 14px;
+        background: #fff;
+        border: 1px solid #e8eaed;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+
+      .frt-pass {
+        color: #16b777;
+        font-weight: 600;
+      }
+
+      .frt-fail {
+        color: #ff5722;
+        font-weight: 600;
+      }
+
+      .frt-pending {
+        color: #767b83;
+        font-weight: 600;
+      }
+
+      .frt-module {
+        margin-bottom: 16px;
+        padding: 14px 16px;
+        background: #fff;
+        border: 1px solid #e8eaed;
+        border-radius: 4px;
+      }
+
+      .frt-module-title {
+        margin: 0 0 4px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .frt-module-desc {
+        margin: 0 0 12px;
+        color: #767b83;
+        font-size: 13px;
+      }
+
+      .frt-case {
+        padding: 10px 12px;
+        border: 1px solid #e8eaed;
+        border-radius: 4px;
+      }
+
+      .frt-case + .frt-case {
+        margin-top: 10px;
+      }
+
+      .frt-case-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .frt-case-title {
+        font-size: 14px;
+      }
+
+      .frt-case-detail {
+        margin: 8px 0 0;
+        padding-left: 26px;
+        color: #767b83;
+        font-size: 12px;
+        line-height: 1.9;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frt-wrap">
+      <h2 class="frt-title">缺陷修复回归测试</h2>
+      <p class="frt-desc">
+        非注入类的缺陷修复回归用例。注入与转义类安全用例见
+        <a href="./xss-security-test.html">xss-security-test.html</a>。
+      </p>
+      <div class="frt-summary" id="frt-summary">运行中…</div>
+      <div id="frt-modules"></div>
+    </div>
+
+    <script src="../../src/layui.js"></script>
+    <script>
+      layui.use(['lay', 'jquery', 'layer', 'table'], function () {
+        'use strict';
+
+        var $ = layui.$;
+        var lay = layui.lay;
+        var layer = layui.layer;
+        var table = layui.table;
+
+        /**
+         * 延时，用于等待关闭动画与异步渲染完成
+         * @param {number} ms 毫秒
+         * @returns {Promise<void>}
+         */
+        function wait(ms) {
+          return new Promise(function (resolve) {
+            setTimeout(resolve, ms);
+          });
+        }
+
+        /**
+         * 断言集合：全部基于 DOM / 数据只读判断，返回 { passed, detail }
+         */
+        var assert = {
+          truthy: function (condition, message) {
+            return { passed: !!condition, detail: message };
+          }
+        };
+
+        /**
+         * 聚合断言：任一失败则用例失败，保留逐条明细
+         */
+        function judge(results) {
+          var passed = true;
+          var details = [];
+
+          layui.each(results, function (index, result) {
+            if (!result.passed) passed = false;
+            if (result.detail) details.push(result.detail);
+          });
+
+          return {
+            passed: passed,
+            detail: details.join('；')
+          };
+        }
+
+        /**
+         * 用例注册表
+         */
+        var modules = [
+          {
+            id: 'lay',
+            title: 'lay 基础工具',
+            desc:
+              '<code>lay.extend</code> 深合并仅拦截 <code>__proto__</code> 键，' +
+              '防止通过其修改目标对象原型；<code>constructor</code> 等' +
+              '普通键的合并行为保持不变。',
+            cases: [
+              {
+                id: 'extend-proto-pollution',
+                title: 'extend 拦截 __proto__ 原型污染',
+                anchors: ['lay.js#extend'],
+                run: function () {
+                  // JSON 反序列化可产生名为 __proto__ 的自有属性，是经典污染入口
+                  var payload = JSON.parse(
+                    '{"__proto__":{"polluted":"xss"},' +
+                      '"constructor":{"prototype":{"polluted":"xss"}}}'
+                  );
+                  var merged = lay.extend({}, payload);
+                  function Victim() {}
+                  return judge([
+                    assert.truthy(
+                      {}.polluted === undefined,
+                      'Object.prototype 未被污染'
+                    ),
+                    assert.truthy(
+                      merged.polluted === undefined,
+                      '__proto__ 键未写入目标原型链'
+                    ),
+                    assert.truthy(
+                      Victim.prototype.polluted === undefined,
+                      'constructor.prototype 链未被污染'
+                    ),
+                    assert.truthy(
+                      merged.constructor &&
+                        merged.constructor.prototype &&
+                        merged.constructor.prototype.polluted === 'xss',
+                      'constructor 键仍按普通键正常合并（向下兼容）'
+                    )
+                  ]);
+                }
+              },
+              {
+                id: 'extend-normal-merge',
+                title: 'extend 拦截污染键后普通键合并不受影响',
+                anchors: ['lay.js#extend'],
+                run: function () {
+                  var merged = lay.extend(
+                    { a: 1, nested: { x: 1 } },
+                    { b: 2, nested: { y: 2 } }
+                  );
+                  return judge([
+                    assert.truthy(
+                      merged.a === 1 && merged.b === 2,
+                      '顶层键正常合并'
+                    ),
+                    assert.truthy(
+                      merged.nested.x === 1 && merged.nested.y === 2,
+                      '嵌套对象正常深合并'
+                    )
+                  ]);
+                }
+              },
+              {
+                id: 'click-outside-ignore-multi',
+                title: 'onClickOutside 的 ignore 多个选择器均生效',
+                anchors: ['lay.js#onClickOutside'],
+                run: function () {
+                  // ignore 遍历的内层索引需与选择器匹配结果对应，否则非首个选择器会被漏判
+                  var box = $(
+                    '<div style="position:fixed;left:-9999px;top:0"></div>'
+                  );
+                  var target = document.createElement('div');
+                  var ig1 = document.createElement('div');
+                  var ig2a = document.createElement('div');
+                  var ig2b = document.createElement('div');
+                  var other = document.createElement('div');
+                  ig1.className = 'frt-ig-1';
+                  ig2a.className = 'frt-ig-2';
+                  ig2b.className = 'frt-ig-2';
+                  other.className = 'frt-other';
+                  box.append(target, ig1, ig2a, ig2b, other);
+                  $('body').append(box);
+
+                  var fired = 0;
+                  var stop = lay.onClickOutside(
+                    target,
+                    function () {
+                      fired++;
+                    },
+                    { event: 'click', ignore: ['.frt-ig-1', '.frt-ig-2'] }
+                  );
+
+                  var fire = function (el) {
+                    var event = document.createEvent('MouseEvents');
+                    event.initEvent('click', true, true);
+                    el.dispatchEvent(event);
+                  };
+
+                  fire(ig1);
+                  fire(ig2a);
+                  fire(ig2b);
+                  var ignoredCount = fired;
+                  fire(other);
+                  var normalCount = fired;
+
+                  typeof stop === 'function' && stop();
+                  box.remove();
+
+                  return judge([
+                    assert.truthy(
+                      ignoredCount === 0,
+                      'ignore 命中的元素不触发回调'
+                    ),
+                    assert.truthy(
+                      normalCount === 1,
+                      '非 ignore 元素正常触发回调'
+                    )
+                  ]);
+                }
+              }
+            ]
+          },
+          {
+            id: 'layer',
+            title: 'layer 弹层',
+            desc:
+              '<code>closeAll</code> 的回调不会因最后一个匹配的层不匹配类型' +
+              '或已处于关闭动画中而丢失；未记录还原状态的层调用' +
+              '<code>restore</code> 不抛错。',
+            cases: [
+              {
+                id: 'restore-without-record',
+                title: 'restore 对未记录还原状态与不存在的层不抛错',
+                anchors: ['layer.js#restore'],
+                run: function () {
+                  var index = layer.open({
+                    type: 1,
+                    content: '<div style="padding:20px">还原守卫</div>'
+                  });
+                  var errNotRecorded = '';
+                  var errNotExist = '';
+
+                  try {
+                    layer.restore(index);
+                  } catch (e) {
+                    errNotRecorded = (e && e.message) || String(e);
+                  }
+                  layer.close(index);
+
+                  try {
+                    layer.restore(99999);
+                  } catch (e) {
+                    errNotExist = (e && e.message) || String(e);
+                  }
+
+                  return judge([
+                    assert.truthy(
+                      !errNotRecorded,
+                      '未最小化或最大化的层不抛错'
+                    ),
+                    assert.truthy(!errNotExist, '不存在的层不抛错')
+                  ]);
+                }
+              },
+              {
+                id: 'close-all-callback',
+                title: 'closeAll 的回调不因层不匹配类型或已在关闭中而丢失',
+                anchors: ['layer.js#closeAll'],
+                run: function () {
+                  var dialogIndex = layer.open({ type: 0, content: '对话框' });
+                  var pageIndex = layer.open({
+                    type: 1,
+                    content: '<div style="padding:20px">页面层</div>'
+                  });
+                  var typeCallback = 0;
+                  var closingCallback = 0;
+
+                  // 最后一个 DOM 层是页面层，与 type 不匹配，回调仍需触发
+                  layer.closeAll('dialog', function () {
+                    typeCallback++;
+                  });
+
+                  return wait(700)
+                    .then(function () {
+                      // 页面层仍在，此时直接关闭它使其进入关闭动画
+                      layer.close(pageIndex);
+                      layer.closeAll(null, function () {
+                        closingCallback++;
+                      });
+                      return wait(700);
+                    })
+                    .then(function () {
+                      return judge([
+                        assert.truthy(
+                          typeCallback === 1,
+                          '最后一个 DOM 层不匹配 type 时回调触发'
+                        ),
+                        assert.truthy(
+                          closingCallback === 1,
+                          '最后一个匹配的层已在关闭动画中时回调触发'
+                        ),
+                        assert.truthy(
+                          !document.getElementById('layui-layer' + dialogIndex),
+                          '对话框层已移除'
+                        )
+                      ]);
+                    });
+                }
+              }
+            ]
+          },
+          {
+            id: 'table',
+            title: 'table 表格',
+            desc:
+              '表头 <code>title</code> 属性取纯文本并保留开头空白，' +
+              '单元格仍按 HTML 渲染。',
+            cases: [
+              {
+                id: 'header-title-plain-text',
+                title: '表头 title 属性取纯文本，单元格仍按 HTML 渲染',
+                anchors: ['lay.js#parseHtmlText', 'cols.title'],
+                run: function () {
+                  var elem = $('<table></table>');
+                  $('body').append(elem);
+                  table.render({
+                    elem: elem[0],
+                    cols: [[{ field: 'a', title: '<b>姓名</b>' }]],
+                    data: [{ a: 'x' }]
+                  });
+
+                  return wait(500).then(function () {
+                    var th = elem
+                      .next('.layui-table-view')
+                      .find('.layui-table-header th');
+                    var title = th.attr('title');
+                    var html = th.find('.layui-table-cell span').html();
+                    elem.next('.layui-table-view').remove();
+                    elem.remove();
+
+                    return judge([
+                      assert.truthy(title === '姓名', 'title 属性为纯文本'),
+                      assert.truthy(
+                        html === '<b>姓名</b>',
+                        '单元格仍按 HTML 渲染'
+                      ),
+                      assert.truthy(
+                        lay.parseHtmlText('  Alice') === '  Alice',
+                        '纯文本提取保留开头空白'
+                      ),
+                      assert.truthy(
+                        lay.parseHtmlText('A &amp; B') === 'A & B',
+                        'HTML 实体正常解码'
+                      )
+                    ]);
+                  });
+                }
+              }
+            ]
+          }
+        ];
+
+        /**
+         * 运行并渲染
+         */
+        var total = 0;
+        var passCount = 0;
+        var pendingCount = 0;
+
+        var renderCase = function (moduleElem, useCase, result) {
+          if (result.passed) passCount += 1;
+
+          var detailHtml = result.detail
+            ? '<p class="frt-case-detail">' + result.detail + '</p>'
+            : '';
+          moduleElem.append(
+            '<div class="frt-case">' +
+              '<div class="frt-case-head">' +
+              '<span class="' +
+              (result.passed ? 'frt-pass' : 'frt-fail') +
+              '">' +
+              (result.passed ? '✅ 通过' : '❌ 失败') +
+              '</span>' +
+              '<span class="frt-case-title">' +
+              useCase.title +
+              '</span>' +
+              '</div>' +
+              detailHtml +
+              '</div>'
+          );
+        };
+
+        var updateSummary = function () {
+          $('#frt-summary').html(
+            '用例总数：<strong>' +
+              total +
+              '</strong>　<span class="frt-pass">✅ 通过 ' +
+              passCount +
+              '</span>　<span class="frt-fail">❌ 失败 ' +
+              (total - passCount - pendingCount) +
+              '</span>' +
+              (pendingCount
+                ? '　<span class="frt-pending">⏳ 运行中 ' +
+                  pendingCount +
+                  '</span>'
+                : '')
+          );
+        };
+
+        layui.each(modules, function (_, module) {
+          var moduleElem = $(
+            '<div class="frt-module"><h3 class="frt-module-title">' +
+              module.title +
+              '</h3><p class="frt-module-desc">' +
+              module.desc +
+              '</p></div>'
+          );
+
+          layui.each(module.cases, function (_, useCase) {
+            total += 1;
+
+            var result;
+            try {
+              result = useCase.run();
+            } catch (e) {
+              result = { passed: false, detail: String((e && e.message) || e) };
+            }
+
+            // 涉及动画与异步渲染的用例返回 Promise
+            if (result && typeof result.then === 'function') {
+              pendingCount += 1;
+              result.then(
+                function (res) {
+                  pendingCount -= 1;
+                  renderCase(moduleElem, useCase, res);
+                  updateSummary();
+                },
+                function (e) {
+                  pendingCount -= 1;
+                  renderCase(moduleElem, useCase, {
+                    passed: false,
+                    detail: String((e && e.message) || e)
+                  });
+                  updateSummary();
+                }
+              );
+            } else {
+              renderCase(moduleElem, useCase, result);
+            }
+          });
+
+          $('#frt-modules').append(moduleElem);
+        });
+
+        updateSummary();
+      });
+    </script>
+  </body>
+</html>

@@ -1637,6 +1637,38 @@
                       )
                     ]);
                   }
+                },
+                {
+                  id: 'th-title-attr-escape',
+                  title: '表头 title 中的双引号不逃逸 title 属性',
+                  anchors: ['table.js#parseHtmlText', 'cols.title'],
+                  fixture: '<table></table>',
+                  setup: function (fx) {
+                    table.render({
+                      elem: fx.find('table')[0],
+                      cols: [
+                        [{ field: 'username', title: '用户名" data-xss="1' }]
+                      ],
+                      data: []
+                    });
+                  },
+                  run: function (fx) {
+                    var root = fx[0];
+                    return judge([
+                      assert.attr(
+                        root,
+                        '.layui-table-header th[data-field="username"]',
+                        'data-xss',
+                        null
+                      ),
+                      assert.attr(
+                        root,
+                        '.layui-table-header th[data-field="username"]',
+                        'title',
+                        '用户名" data-xss="1'
+                      )
+                    ]);
+                  }
                 }
               ]
             },
@@ -2529,6 +2561,190 @@
                       ]);
                     } finally {
                       closePhotosViewer();
+                    }
+                    return results;
+                  }
+                },
+                {
+                  id: 'prompt-formtype-escape',
+                  title: 'prompt 的 formType 注入无法逃逸 type 属性',
+                  anchors: ['layer.js#prompt', 'formType'],
+                  fixture: '<div></div>',
+                  run: function () {
+                    // layer.open 的 id 选项会写入浮层容器，按 id 定位避免
+                    // 关闭动画期间残留的同类浮层干扰断言
+                    var index = layer.prompt(
+                      {
+                        formType: 'number" data-xss="1',
+                        id: 'sec-prompt-escape'
+                      },
+                      function () {}
+                    );
+                    var wrapper = document.getElementById('sec-prompt-escape');
+                    var results;
+                    try {
+                      results = judge([
+                        assert.truthy(!!wrapper, 'prompt 浮层已挂载'),
+                        assert.attr(
+                          wrapper,
+                          'input.layui-layer-input',
+                          'data-xss',
+                          null
+                        ),
+                        assert.attr(
+                          wrapper,
+                          'input.layui-layer-input',
+                          'type',
+                          'number" data-xss="1'
+                        )
+                      ]);
+                    } finally {
+                      layer.close(index);
+                      if (wrapper) wrapper.remove();
+                      var shade = document.getElementById(
+                        'layui-layer-shade' + index
+                      );
+                      if (shade) shade.remove();
+                    }
+                    return results;
+                  }
+                },
+                {
+                  id: 'prompt-formtype-native-types',
+                  title: 'prompt 的 formType 原生类型与 textarea 兼容保留',
+                  anchors: ['layer.js#prompt', 'formType'],
+                  fixture: '<div></div>',
+                  run: function () {
+                    // 2.13+ 起支持 MDN input 类型（#2873），转义方案不得改变该行为
+                    var numberIndex = layer.prompt(
+                      { formType: 'number', id: 'sec-prompt-number' },
+                      function () {}
+                    );
+                    var numberWrapper =
+                      document.getElementById('sec-prompt-number');
+                    layer.close(numberIndex);
+                    if (numberWrapper) numberWrapper.remove();
+                    var numberShade = document.getElementById(
+                      'layui-layer-shade' + numberIndex
+                    );
+                    if (numberShade) numberShade.remove();
+
+                    var textareaIndex = layer.prompt(
+                      { formType: 2, id: 'sec-prompt-textarea' },
+                      function () {}
+                    );
+                    var textareaWrapper = document.getElementById(
+                      'sec-prompt-textarea'
+                    );
+                    layer.close(textareaIndex);
+                    if (textareaWrapper) textareaWrapper.remove();
+                    var textareaShade = document.getElementById(
+                      'layui-layer-shade' + textareaIndex
+                    );
+                    if (textareaShade) textareaShade.remove();
+
+                    return judge([
+                      assert.attr(
+                        numberWrapper,
+                        'input.layui-layer-input',
+                        'type',
+                        'number'
+                      ),
+                      assert.truthy(
+                        !!textareaWrapper &&
+                          !!textareaWrapper.querySelector(
+                            'textarea.layui-layer-input'
+                          ),
+                        'formType: 2 仍渲染为 textarea'
+                      )
+                    ]);
+                  }
+                },
+                {
+                  id: 'prompt-placeholder-escape',
+                  title: 'prompt 的 placeholder 注入无法逃逸属性',
+                  anchors: ['layer.js#prompt', 'placeholder'],
+                  fixture: '<div></div>',
+                  run: function () {
+                    var index = layer.prompt(
+                      {
+                        placeholder: PAYLOAD.attr,
+                        id: 'sec-prompt-placeholder'
+                      },
+                      function () {}
+                    );
+                    var wrapper = document.getElementById(
+                      'sec-prompt-placeholder'
+                    );
+                    var results;
+                    try {
+                      results = judge([
+                        assert.truthy(!!wrapper, 'prompt 浮层已挂载'),
+                        assert.attr(
+                          wrapper,
+                          'input.layui-layer-input',
+                          'data-xss',
+                          null
+                        ),
+                        assert.attr(
+                          wrapper,
+                          'input.layui-layer-input',
+                          'placeholder',
+                          PAYLOAD.attr
+                        )
+                      ]);
+                    } finally {
+                      layer.close(index);
+                      if (wrapper) wrapper.remove();
+                      var shade = document.getElementById(
+                        'layui-layer-shade' + index
+                      );
+                      if (shade) shade.remove();
+                    }
+                    return results;
+                  }
+                },
+                {
+                  id: 'prompt-area-escape',
+                  title: 'prompt 的 area 注入无法逃逸 style 属性',
+                  anchors: ['layer.js#prompt', 'area'],
+                  fixture: '<div></div>',
+                  run: function () {
+                    var index = layer.prompt(
+                      {
+                        formType: 2,
+                        area: [PAYLOAD.attr, '300px'],
+                        id: 'sec-prompt-area'
+                      },
+                      function () {}
+                    );
+                    var wrapper = document.getElementById('sec-prompt-area');
+                    var results;
+                    try {
+                      results = judge([
+                        assert.truthy(!!wrapper, 'prompt 浮层已挂载'),
+                        assert.truthy(
+                          !!(
+                            wrapper &&
+                            wrapper.querySelector('textarea.layui-layer-input')
+                          ),
+                          'formType: 2 渲染为 textarea'
+                        ),
+                        assert.attr(
+                          wrapper,
+                          'textarea.layui-layer-input',
+                          'data-xss',
+                          null
+                        ),
+                        assert.none(wrapper, '.layui-layer-content img')
+                      ]);
+                    } finally {
+                      layer.close(index);
+                      if (wrapper) wrapper.remove();
+                      var shade = document.getElementById(
+                        'layui-layer-shade' + index
+                      );
+                      if (shade) shade.remove();
                     }
                     return results;
                   }
