@@ -11,6 +11,36 @@ toc: true
 
 <h2 id="2.10+" lay-toc="{title: '2.10+'}"></h2>
 
+---
+
+<h2 id="v2.14.0" lay-pid="2.10+" class="ws-anchor">
+  v2.14.0-beta.1
+  <span class="layui-badge-rim">2026-12-18</span>
+</h2>
+
+- 新增 CSP 构建版本，以支持在严格 CSP 页面中使用 Layui #3069 @Sight-wcg
+- 修复 table tree transfer photos progress 潜在的 XSS 问题 #3166 #3171 @sentsim @coredwriter
+- 修复 laydate 跨夏令时（DST）的日期计算错误 #3155 @LuckShr
+- 修复 `form.val()` 取值时触发表单渲染的问题 #3175 @coredwriter
+- 修复 `lay.extend` 合并 `__proto__` 字段而导致原型污染的问题 #3181 @coredwriter
+- 修复 layer 的一些边缘缺陷并加固 XSS 防护 #3181 @coredwriter
+- 重构 table 纯文本提取方式，采用新增的 `lay.parseHtmlText` 方法实现 #3181 @coredwriter
+
+### 下载： [layui-v2.14.0-beta.1.zip](#download)
+
+<div id="v20261218-note" style="color: #777;">
+<style>
+  #v20261218-note .layui-elem-quote {
+    border-left-color: #eee;
+  }
+</style>
+
+> *注*：这是 Layui 第一个有 AI 正式参与开发的版本，而 `2.13.9` 也成为最后一个由人类工程师纯手写代码发布的版本。 尽管我们曾幻想着将「古法编程」的纯粹技艺留在这一方之隅，但随着大模型和 Harness 的雷霆发展，这股浪潮正在冲刷着一切，而 Traditional Coding 不仅相形见绌，更在加速从我们的思维和日常工作中退去。那么，对于像 Layui 这样原本就足够传统的 UI 组件库，是否还有存在的意义？坦白而言，相比于 AI 的宏大叙事，这个问题本身可能已不具备意义。当然，或许 Layui 会成为一个完全面向 AI 的名不见经传的 Skill？一串仅仅藏在 Input 中的 Context？抑或是一个 UI 的考古遗迹？ 无论如何，在一段漫长的反复挣扎之后，我们仍试图将它重新适配这个时代，至于「意义」就交给时间来定义吧。
+
+</div>
+
+---
+
 <h2 id="v2.13.9" lay-pid="2.10+" class="ws-anchor">
   v2.13.9
   <span class="layui-badge-rim">2026-08-11</span>
