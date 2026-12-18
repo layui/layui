@@ -107,7 +107,7 @@ layui.define(
      * 渲染 laytpl 模板，CSP 兼容
      * @param {string|((data: Record<string, any>, extra?: any) => string)} tpl 模板字符串或渲染函数对象
      * @param {Record<string, any>} data 数据对象
-     * @param {{tplOptions?: {open:string, close:string, tagStyle: 'legacy' | 'modern'}, context?: any, extra?: any, fallback?: string}} [opts] 选项对象
+     * @param {{tplOptions?: {open:string, close:string, tagStyle: 'legacy' | 'modern'}, context?: any, extra?: any, fallback?: string, raw?: boolean}} [opts] 选项对象
      * @returns {string} 渲染后的字符串
      */
     var renderLaytpl = function (tpl, data, opts) {
@@ -119,7 +119,7 @@ layui.define(
         return lay.isNilOrEmpty(ret) ? '' : ret;
       }
 
-      var template = resolveTplStr(tpl);
+      var template = opts.raw ? tpl : resolveTplStr(tpl);
 
       // 若模板为空且提供了 fallback，则使用 fallback 作为模板内容
       if (lay.hasOwn(opts, 'fallback') && lay.isNilOrEmpty(template)) {
@@ -2129,7 +2129,8 @@ layui.define(
               item3
             );
             return renderLaytpl(totalRow, tplData, {
-              context: item3.totalRow ? item3 : options
+              context: item3.totalRow ? item3 : options,
+              raw: true
             });
           }
 

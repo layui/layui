@@ -163,6 +163,7 @@
         /**
          * 用例注册表
          */
+        var layerCloseAllDone;
         var modules = [
           {
             id: 'lay',
@@ -347,7 +348,7 @@
                     typeCallback++;
                   });
 
-                  return wait(700)
+                  layerCloseAllDone = wait(700)
                     .then(function () {
                       // 页面层仍在，此时直接关闭它使其进入关闭动画
                       layer.close(pageIndex);
@@ -372,6 +373,126 @@
                         )
                       ]);
                     });
+                  return layerCloseAllDone;
+                }
+              },
+              {
+                id: 'iframe-load-callback',
+                title: 'iframe 加载和复用时不重复绑定 success 回调',
+                anchors: ['layer.js#callback'],
+                run: function () {
+                  // 避免 closeAll 用例关闭此弹层
+                  return layerCloseAllDone.then(function () {
+                    return new Promise(function (resolve) {
+                      var calls = 0;
+                      var reopenedCalls = 0;
+                      var loads = 0;
+                      var callsPerLoad = [];
+                      var loadingRemoved = true;
+                      var finished = false;
+                      var index = layer.open({
+                        type: 2,
+                        id: 'frt-iframe-compat',
+                        hideOnClose: true,
+                        isOutAnim: false,
+                        content: 'about:blank',
+                        success: function () {
+                          calls++;
+                        }
+                      });
+                      var layero = $('#layui-layer' + index);
+                      var iframe = layero.find('iframe')[0];
+                      var timer = setTimeout(finish, 3000);
+
+                      function finish() {
+                        if (finished) return;
+                        finished = true;
+                        clearTimeout(timer);
+                        layero.data('config').hideOnClose = false;
+                        layer.close(index);
+                        resolve(
+                          judge([
+                            assert.truthy(
+                              callsPerLoad.join(',') === '1,2,3',
+                              '首次加载及两次导航各调用一次 success：' +
+                                callsPerLoad.join(',')
+                            ),
+                            assert.truthy(
+                              reopenedCalls === 0,
+                              '隐藏后复用弹层未绑定新的 success'
+                            ),
+                            assert.truthy(
+                              loadingRemoved,
+                              '每次加载后移除 loading 样式'
+                            )
+                          ])
+                        );
+                      }
+
+                      $(iframe).on('load', function () {
+                        if (finished) return;
+                        loads++;
+                        callsPerLoad.push(calls);
+                        loadingRemoved =
+                          loadingRemoved &&
+                          !$(iframe).hasClass('layui-layer-load');
+                        if (loads === 1) {
+                          layer.close(index);
+                          layer.open({
+                            type: 2,
+                            id: 'frt-iframe-compat',
+                            hideOnClose: true,
+                            content: 'about:blank',
+                            success: function () {
+                              reopenedCalls++;
+                            }
+                          });
+                        }
+                        if (loads < 3) {
+                          iframe.srcdoc = '<p>reload ' + loads + '</p>';
+                        } else {
+                          finish();
+                        }
+                      });
+                    });
+                  });
+                }
+              },
+              {
+                id: 'iframe-load-without-success',
+                title: '未配置 success 时 iframe 仍移除 loading 样式',
+                anchors: ['layer.js#callback'],
+                run: function () {
+                  return layerCloseAllDone.then(function () {
+                    return new Promise(function (resolve) {
+                      var loaded = false;
+                      var finished = false;
+                      var index = layer.open({
+                        type: 2,
+                        content: 'about:blank',
+                        isOutAnim: false
+                      });
+                      var iframe = $('#layui-layer' + index).find('iframe');
+                      var timer = setTimeout(finish, 3000);
+
+                      function finish() {
+                        if (finished) return;
+                        finished = true;
+                        clearTimeout(timer);
+                        var result = assert.truthy(
+                          loaded && !iframe.hasClass('layui-layer-load'),
+                          '未配置 success 时加载完成且 loading 样式已移除'
+                        );
+                        layer.close(index);
+                        resolve(result);
+                      }
+
+                      iframe.one('load', function () {
+                        loaded = true;
+                        finish();
+                      });
+                    });
+                  });
                 }
               }
             ]
@@ -421,6 +542,65 @@
                       )
                     ]);
                   });
+                }
+              },
+              {
+                id: 'total-row-literal-template',
+                title: '合计行原文模板不作为选择器解析',
+                anchors: ['table.js#totalRow'],
+                run: function () {
+                  var elem = $('<table></table>');
+                  var tpl = $(
+                    '<script type="text/html" id="frt-cell-template">' +
+                      '{{= d.e }} units</' +
+                      'script>'
+                  );
+                  $('body').append(elem, tpl);
+                  table.render({
+                    elem: elem[0],
+                    data: [{ a: 2, b: 3, c: 4, d: 5, e: 6 }],
+                    totalRow: true,
+                    cols: [
+                      [
+                        { field: 'a', totalRow: 'total' },
+                        { field: 'b', totalRow: 'span' },
+                        { field: 'c', totalRow: '{{= d.TOTAL_NUMS }}' },
+                        {
+                          field: 'd',
+                          totalRow: function () {
+                            return 0;
+                          }
+                        },
+                        { field: 'e', templet: '#frt-cell-template' }
+                      ]
+                    ]
+                  });
+
+                  var view = elem.next('.layui-table-view');
+                  var cells = view.find('.layui-table-total td');
+                  var bodyCell = view.find(
+                    '.layui-table-body td[data-field="e"]'
+                  );
+                  var result = judge([
+                    assert.truthy(
+                      cells.eq(0).text() === 'total',
+                      '无匹配选择器的原文'
+                    ),
+                    assert.truthy(
+                      cells.eq(1).text() === 'span',
+                      '有匹配选择器的原文'
+                    ),
+                    assert.truthy(cells.eq(2).text() === '4', '合计模板表达式'),
+                    assert.truthy(cells.eq(3).text() === '0', '合计函数返回零'),
+                    assert.truthy(
+                      bodyCell.text().trim() === '6 units',
+                      '列模板选择器仍正常渲染'
+                    )
+                  ]);
+                  view.remove();
+                  elem.remove();
+                  tpl.remove();
+                  return result;
                 }
               }
             ]
