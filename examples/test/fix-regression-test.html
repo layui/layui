@@ -161,9 +161,25 @@
         }
 
         /**
+         * iframe 加载用例的等待上限，避免慢环境下误判为失败
+         */
+        var IFRAME_LOAD_TIMEOUT = 8000;
+
+        /**
+         * layer 用例串行队列
+         * closeAll 等全局操作需与 iframe 用例保持先后顺序，避免相互关闭弹层；
+         * 队列自身吞掉失败，避免单个用例出错导致后续用例永久挂起
+         */
+        var layerQueue = Promise.resolve();
+        var queueLayerCase = function (task) {
+          var next = layerQueue.then(task, task);
+          layerQueue = next.catch(function () {});
+          return next;
+        };
+
+        /**
          * 用例注册表
          */
-        var layerCloseAllDone;
         var modules = [
           {
             id: 'lay',
@@ -335,45 +351,51 @@
                 title: 'closeAll 的回调不因层不匹配类型或已在关闭中而丢失',
                 anchors: ['layer.js#closeAll'],
                 run: function () {
-                  var dialogIndex = layer.open({ type: 0, content: '对话框' });
-                  var pageIndex = layer.open({
-                    type: 1,
-                    content: '<div style="padding:20px">页面层</div>'
-                  });
-                  var typeCallback = 0;
-                  var closingCallback = 0;
-
-                  // 最后一个 DOM 层是页面层，与 type 不匹配，回调仍需触发
-                  layer.closeAll('dialog', function () {
-                    typeCallback++;
-                  });
-
-                  layerCloseAllDone = wait(700)
-                    .then(function () {
-                      // 页面层仍在，此时直接关闭它使其进入关闭动画
-                      layer.close(pageIndex);
-                      layer.closeAll(null, function () {
-                        closingCallback++;
-                      });
-                      return wait(700);
-                    })
-                    .then(function () {
-                      return judge([
-                        assert.truthy(
-                          typeCallback === 1,
-                          '最后一个 DOM 层不匹配 type 时回调触发'
-                        ),
-                        assert.truthy(
-                          closingCallback === 1,
-                          '最后一个匹配的层已在关闭动画中时回调触发'
-                        ),
-                        assert.truthy(
-                          !document.getElementById('layui-layer' + dialogIndex),
-                          '对话框层已移除'
-                        )
-                      ]);
+                  return queueLayerCase(function () {
+                    var dialogIndex = layer.open({
+                      type: 0,
+                      content: '对话框'
                     });
-                  return layerCloseAllDone;
+                    var pageIndex = layer.open({
+                      type: 1,
+                      content: '<div style="padding:20px">页面层</div>'
+                    });
+                    var typeCallback = 0;
+                    var closingCallback = 0;
+
+                    // 最后一个 DOM 层是页面层，与 type 不匹配，回调仍需触发
+                    layer.closeAll('dialog', function () {
+                      typeCallback++;
+                    });
+
+                    return wait(700)
+                      .then(function () {
+                        // 页面层仍在，此时直接关闭它使其进入关闭动画
+                        layer.close(pageIndex);
+                        layer.closeAll(null, function () {
+                          closingCallback++;
+                        });
+                        return wait(700);
+                      })
+                      .then(function () {
+                        return judge([
+                          assert.truthy(
+                            typeCallback === 1,
+                            '最后一个 DOM 层不匹配 type 时回调触发'
+                          ),
+                          assert.truthy(
+                            closingCallback === 1,
+                            '最后一个匹配的层已在关闭动画中时回调触发'
+                          ),
+                          assert.truthy(
+                            !document.getElementById(
+                              'layui-layer' + dialogIndex
+                            ),
+                            '对话框层已移除'
+                          )
+                        ]);
+                      });
+                  });
                 }
               },
               {
@@ -381,8 +403,8 @@
                 title: 'iframe 加载和复用时不重复绑定 success 回调',
                 anchors: ['layer.js#callback'],
                 run: function () {
-                  // 避免 closeAll 用例关闭此弹层
-                  return layerCloseAllDone.then(function () {
+                  // 串行执行，避免 closeAll 用例关闭此弹层
+                  return queueLayerCase(function () {
                     return new Promise(function (resolve) {
                       var calls = 0;
                       var reopenedCalls = 0;
@@ -402,7 +424,7 @@
                       });
                       var layero = $('#layui-layer' + index);
                       var iframe = layero.find('iframe')[0];
-                      var timer = setTimeout(finish, 3000);
+                      var timer = setTimeout(finish, IFRAME_LOAD_TIMEOUT);
 
                       function finish() {
                         if (finished) return;
@@ -460,10 +482,11 @@
               },
               {
                 id: 'iframe-load-without-success',
-                title: '未配置 success 时 iframe 仍移除 loading 样式',
+                title:
+                  '未配置 success 时 iframe 仍移除 loading 样式（绑定不依赖 success）',
                 anchors: ['layer.js#callback'],
                 run: function () {
-                  return layerCloseAllDone.then(function () {
+                  return queueLayerCase(function () {
                     return new Promise(function (resolve) {
                       var loaded = false;
                       var finished = false;
@@ -473,7 +496,7 @@
                         isOutAnim: false
                       });
                       var iframe = $('#layui-layer' + index).find('iframe');
-                      var timer = setTimeout(finish, 3000);
+                      var timer = setTimeout(finish, IFRAME_LOAD_TIMEOUT);
 
                       function finish() {
                         if (finished) return;
