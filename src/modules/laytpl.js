@@ -221,6 +221,16 @@
     var options = that.config;
     var openDelimiter = options.open;
     var closeDelimiter = options.close;
+
+    // 转义正则表达式元字符
+    var escapeRegExp = function (str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    };
+
+    // 界定符的正则转义形式
+    var openDelimiterExp = escapeRegExp(openDelimiter);
+    var closeDelimiterExp = escapeRegExp(closeDelimiter);
+
     var condense = options.condense;
     var regex = tools.regex;
     var placeholder = '\u2028'; // Unicode 行分隔符
@@ -242,9 +252,9 @@
      */
     var tagRegex = function (cores, sides) {
       var arr = [
-        '(?:' + openDelimiter + (cores[0] || '') + '\\s*)', // 界定符前置
+        '(?:' + openDelimiterExp + (cores[0] || '') + '\\s*)', // 界定符前置
         '(' + (cores[1] || '[\\s\\S]') + '*?)', // 标签主体
-        '(?:\\s*' + (cores[2] || '') + closeDelimiter + ')' // 界定符后置
+        '(?:\\s*' + (cores[2] || '') + closeDelimiterExp + ')' // 界定符后置
       ];
       sides = sides || {};
       sides.before && arr.unshift(sides.before); // 标签前面的表达式
@@ -277,8 +287,10 @@
     // 纠正标签结构
     var correct = function (tpl) {
       return tpl.replace(
-        regex('([}\\]])' + closeDelimiter),
-        '$1 ' + closeDelimiter
+        regex('([}\\]])' + closeDelimiterExp),
+        function (str, $1) {
+          return $1 + ' ' + closeDelimiter;
+        }
       );
     };
 
@@ -302,9 +314,15 @@
         tagRegex(['!', '', '!'], delimSides),
         function (str, body) {
           body = body.replace(
-            regex(openDelimiter + '|' + closeDelimiter),
+            regex(openDelimiterExp + '|' + closeDelimiterExp),
             function (tag) {
-              return tag.replace(/(?=.)/g, '\\');
+              // 逐字符转义以阻断后续标签解析；
+              // 对可能构成 JS 字符串转义序列的字符改用 Unicode 转义
+              return tag.replace(/[\s\S]/g, function (char) {
+                return /[0-9bfnrtvxu\r\n\u2028\u2029]/.test(char)
+                  ? '\\u' + ('000' + char.charCodeAt(0).toString(16)).slice(-4)
+                  : '\\' + char;
+              });
             }
           );
           return body;

@@ -141,7 +141,7 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
 
       // 根据 scrollbar 设置 fixbar 相关状态
       var timer;
-      $scroll.on('scroll', function () {
+      $scroll.off('scroll.lay_fixbar').on('scroll.lay_fixbar', function () {
         if (!setTopBar) return;
         clearTimeout(timer);
         timer = setTimeout(function () {
@@ -200,6 +200,7 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
       var count = (function fn() {
         var date = new Date(options.date);
         var now = new Date(options.now);
+        var baseTime = Date.now();
         var countTime = (function (time) {
           return time > 0 ? time : 0;
         })(date.getTime() - now.getTime());
@@ -210,7 +211,8 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
           s: Math.floor(countTime / 1000) % 60 // 秒
         };
         var next = function () {
-          now.setTime(now.getTime() + 1000);
+          // 基于真实经过时间推进当前值
+          now.setTime(now.getTime() + (Date.now() - baseTime));
           options.now = now;
           count();
         };
@@ -414,7 +416,10 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
       win =
         options.window ||
         window.open(options.url || '', options.target, options.specs);
-      if (options.url) return;
+
+      // url 模式或窗口被拦截时不做内容写入
+      if (options.url || !win) return;
+
       win.document.open('text/html', 'replace');
       win.document.write(options.content || '');
       win.document.close();

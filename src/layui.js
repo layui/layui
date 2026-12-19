@@ -268,11 +268,12 @@
 
     // 若页面已经存在 jQuery 且所定义的模块依赖 jQuery，则不加载内部 jquery 模块
     if (window.jQuery && jQuery.fn.on) {
-      that.each(mods, function (index, item) {
-        if (item === 'jquery') {
-          mods.splice(index, 1);
+      // 倒序遍历删除，避免遍历过程中 splice 导致的索引错位
+      for (var i = mods.length - 1; i >= 0; i--) {
+        if (mods[i] === 'jquery') {
+          mods.splice(i, 1);
         }
-      });
+      }
       layui.jquery = layui.$ = window.jQuery;
     }
 
@@ -388,6 +389,9 @@
         },
         function () {
           head.removeChild(node);
+          // 移除已首次加载的标记，以便下次 use 时可以重试加载
+          delete cache.modules[item];
+          error(item + ' load failed: ' + url, 'error');
         }
       );
 
@@ -570,7 +574,10 @@
     var img = new Image();
     img.src = url;
     if (img.complete) {
-      return callback(img);
+      // 缓存命中时对图片加载失败或空路径的处理
+      return img.naturalWidth !== 0 || img.width !== 0 || img.height !== 0
+        ? typeof callback === 'function' && callback(img)
+        : typeof error === 'function' && error();
     }
     img.onload = function () {
       img.onload = null;
@@ -709,6 +716,7 @@
 
     try {
       data = JSON.parse(storage[table]);
+      data = data && typeof data === 'object' ? data : {};
     } catch (e) {
       data = {};
     }
@@ -899,7 +907,7 @@
     }
 
     // 开始排序
-    clone.sort(function (o1, o2) {
+    var compare = function (o1, o2) {
       var v1 = o1[key];
       var v2 = o2[key];
 
@@ -973,9 +981,16 @@
         // 非数字 vs 数字
         return 1;
       }
-    });
+    };
 
-    desc && clone.reverse(); // 倒序
+    // 倒序时反转比较结果，以保持排序稳定性
+    clone.sort(
+      desc
+        ? function (o1, o2) {
+            return -compare(o1, o2);
+          }
+        : compare
+    );
     return clone;
   };
 
