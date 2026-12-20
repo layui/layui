@@ -907,7 +907,7 @@
     }
 
     // 开始排序
-    var compare = function (o1, o2) {
+    clone.sort(function (o1, o2) {
       var v1 = o1[key];
       var v2 = o2[key];
 
@@ -981,16 +981,9 @@
         // 非数字 vs 数字
         return 1;
       }
-    };
+    });
 
-    // 倒序时反转比较结果，以保持排序稳定性
-    clone.sort(
-      desc
-        ? function (o1, o2) {
-            return -compare(o1, o2);
-          }
-        : compare
-    );
+    desc && clone.reverse(); // 倒序
     return clone;
   };
 

@@ -200,7 +200,6 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
       var count = (function fn() {
         var date = new Date(options.date);
         var now = new Date(options.now);
-        var baseTime = Date.now();
         var countTime = (function (time) {
           return time > 0 ? time : 0;
         })(date.getTime() - now.getTime());
@@ -211,8 +210,7 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
           s: Math.floor(countTime / 1000) % 60 // 秒
         };
         var next = function () {
-          // 基于真实经过时间推进当前值
-          now.setTime(now.getTime() + (Date.now() - baseTime));
+          now.setTime(now.getTime() + 1000);
           options.now = now;
           count();
         };
