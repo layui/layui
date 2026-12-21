@@ -141,7 +141,7 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
 
       // 根据 scrollbar 设置 fixbar 相关状态
       var timer;
-      $scroll.off('scroll.lay_fixbar').on('scroll.lay_fixbar', function () {
+      $scroll.on('scroll', function () {
         if (!setTopBar) return;
         clearTimeout(timer);
         timer = setTimeout(function () {
