@@ -568,21 +568,22 @@
    */
   Class.prototype.img = function (url, callback, error) {
     var img = new Image();
-    img.src = url;
-    if (img.complete) {
-      // 缓存命中时对图片加载失败或空路径的处理
-      return img.naturalWidth !== 0 || img.width !== 0 || img.height !== 0
-        ? typeof callback === 'function' && callback(img)
-        : typeof error === 'function' && error();
-    }
     img.onload = function () {
       img.onload = null;
+      img.onerror = null;
       typeof callback === 'function' && callback(img);
     };
     img.onerror = function (e) {
+      img.onload = null;
       img.onerror = null;
       typeof error === 'function' && error(e);
     };
+    img.src = url;
+
+    // 缓存命中时
+    if (img.complete) {
+      img.naturalWidth > 0 ? img.onload() : img.onerror();
+    }
   };
 
   /**
