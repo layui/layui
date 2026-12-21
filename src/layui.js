@@ -713,7 +713,8 @@
 
     try {
       data = JSON.parse(storage[table]);
-      data = data && typeof data === 'object' ? data : {};
+      data =
+        data && typeof data === 'object' && !Array.isArray(data) ? data : {};
     } catch (e) {
       data = {};
     }
