@@ -580,9 +580,9 @@
     };
     img.src = url;
 
-    // 缓存命中时
-    if (img.complete) {
-      img.naturalWidth > 0 ? img.onload() : img.onerror();
+    // 缓存命中时同步执行成功回调；无法确定成功时交由事件判定
+    if (img.complete && img.naturalWidth > 0) {
+      img.onload();
     }
   };
 
