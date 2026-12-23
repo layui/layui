@@ -571,7 +571,9 @@
     img.onload = function () {
       img.onload = null;
       img.onerror = null;
-      typeof callback === 'function' && callback(img);
+      if (typeof callback === 'function') {
+        return callback(img);
+      }
     };
     img.onerror = function (e) {
       img.onload = null;
@@ -582,7 +584,7 @@
 
     // 缓存命中时同步执行成功回调；无法确定成功时交由事件判定
     if (img.complete && img.naturalWidth > 0) {
-      img.onload();
+      return img.onload();
     }
   };
 
@@ -713,10 +715,30 @@
 
     try {
       data = JSON.parse(storage[table]);
-      data =
-        data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+      data = data && typeof data === 'object' ? data : {};
     } catch (e) {
       data = {};
+    }
+
+    if (Array.isArray(data) && 'value' in settings && !settings.remove) {
+      var key = String(settings.key);
+      if (
+        key !== 'length' &&
+        (String(key >>> 0) !== key || key === '4294967295')
+      ) {
+        // 数组的非索引属性无法序列化，写入时转换并保留原有元素
+        var array = data;
+        data = {};
+        for (var i = 0; i < array.length; i++) data[i] = array[i];
+        if (key === '__proto__') {
+          Object.defineProperty(data, key, {
+            value: undefined,
+            writable: true,
+            enumerable: true,
+            configurable: true
+          });
+        }
+      }
     }
 
     if ('value' in settings) data[settings.key] = settings.value;
