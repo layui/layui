@@ -715,36 +715,26 @@
 
     try {
       data = JSON.parse(storage[table]);
-      data = data && typeof data === 'object' ? data : {};
     } catch (e) {
       data = {};
     }
 
-    if (Array.isArray(data) && 'value' in settings && !settings.remove) {
-      var key = String(settings.key);
-      if (
-        key !== 'length' &&
-        (String(key >>> 0) !== key || key === '4294967295')
-      ) {
-        // 数组的非索引属性无法序列化，写入时转换并保留原有元素
-        var array = data;
-        data = {};
-        for (var i = 0; i < array.length; i++) data[i] = array[i];
-        if (key === '__proto__') {
-          Object.defineProperty(data, key, {
-            value: undefined,
-            writable: true,
-            enumerable: true,
-            configurable: true
-          });
-        }
-      }
+    // 写入数据
+    if ('value' in settings) {
+      // 归一化「非对象存储值」为空对象
+      data = data && typeof data === 'object' ? data : {};
+      data[settings.key] = settings.value;
     }
 
-    if ('value' in settings) data[settings.key] = settings.value;
-    if (settings.remove) delete data[settings.key];
+    // 删除数据
+    if (settings.remove) {
+      delete data[settings.key];
+    }
+
+    // 更新存储
     storage[table] = JSON.stringify(data);
 
+    // 返回数据
     return settings.key ? data[settings.key] : data;
   };
 

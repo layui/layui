@@ -320,7 +320,7 @@
           {
             id: 'storage',
             title: 'layui 本地存储',
-            desc: '读取和修改已有数组表时保留原有数据。',
+            desc: '非对象存储值写入不抛错，纯读取不覆盖原存储值，数组读写保持原生语义。',
             cases: [
               {
                 id: 'storage-primitive-write',
@@ -340,6 +340,45 @@
                         value + ' 写入成功'
                       );
                     }
+                  );
+                  return judge(results);
+                }
+              },
+              {
+                id: 'storage-primitive-read',
+                title: '纯读取非对象存储值不覆盖原数据',
+                anchors: ['layui.js#data'],
+                run: function () {
+                  var cases = [
+                    ['null', null],
+                    ['"text"', 'text'],
+                    ['42', 42],
+                    ['true', true]
+                  ];
+                  var results = [];
+                  layui.each(cases, function (_, item) {
+                    var storage = { items: item[0] };
+                    var whole = layui.data('items', undefined, storage);
+                    results.push(
+                      assert.truthy(
+                        whole === item[1] && storage.items === item[0],
+                        item[0] + ' 整表读取返回值及存储保持不变'
+                      )
+                    );
+                  });
+                  var textStorage = { items: '"text"' };
+                  var firstChar = layui.data('items', '0', textStorage);
+                  var numStorage = { items: '42' };
+                  var numKeyRead = layui.data('items', 'name', numStorage);
+                  results.push(
+                    assert.truthy(
+                      firstChar === 't' && textStorage.items === '"text"',
+                      '字符串按键读取不覆盖存储'
+                    ),
+                    assert.truthy(
+                      numKeyRead === undefined && numStorage.items === '42',
+                      '数值按键读取返回值及存储保持不变'
+                    )
                   );
                   return judge(results);
                 }
@@ -367,38 +406,29 @@
               },
               {
                 id: 'storage-array-write',
-                title: '数组索引及普通字段写入均能持久化',
+                title: '数组索引写入保持数组语义，非索引键不翻转数组类型',
                 anchors: ['layui.js#data'],
                 run: function () {
                   var indexed = { items: '["first","second"]' };
                   var named = { items: '["first","second"]' };
-                  var boundary = { items: '["first"]' };
-                  var proto = { items: '["first"]' };
+                  var longKey = { items: '[1,3,5,7]' };
                   var removed = { items: '["first","second"]' };
                   layui.data('items', { key: '1', value: 'changed' }, indexed);
                   var updated = JSON.parse(indexed.items);
                   layui.data('items', { key: 'length', value: 1 }, indexed);
-                  layui.data('items', { key: '01', value: 'named' }, named);
+                  layui.data('items', { key: 'name', value: 'named' }, named);
+                  layui.data('items', { key: '01', value: 'x' }, named);
                   layui.data(
                     'items',
-                    { key: '__proto__', value: { saved: true } },
-                    proto
+                    { key: '11111111111111111111111111111', value: '123' },
+                    longKey
                   );
                   layui.data(
                     'items',
                     { key: 'name', value: 'removed', remove: true },
                     removed
                   );
-                  layui.data(
-                    'items',
-                    { key: '4294967295', value: 'boundary' },
-                    boundary
-                  );
                   var indexedResult = JSON.parse(indexed.items);
-                  var namedResult = JSON.parse(named.items);
-                  var boundaryResult = JSON.parse(boundary.items);
-                  var protoResult = JSON.parse(proto.items);
-                  var removedResult = JSON.parse(removed.items);
                   return judge([
                     assert.truthy(
                       Array.isArray(updated) &&
@@ -406,33 +436,20 @@
                         Array.isArray(indexedResult) &&
                         indexedResult.length === 1 &&
                         indexedResult[0] === 'first',
-                      '索引和 length 写入保留数组语义'
+                      '索引和 length 写入保留原生数组语义'
                     ),
                     assert.truthy(
-                      !Array.isArray(namedResult) &&
-                        namedResult[0] === 'first' &&
-                        namedResult[1] === 'second' &&
-                        namedResult['01'] === 'named',
-                      '普通字段写入保留原索引及新增字段'
+                      Array.isArray(JSON.parse(longKey.items)) &&
+                        longKey.items === '[1,3,5,7]',
+                      '超长数字命名键写入不翻转数组类型'
                     ),
                     assert.truthy(
-                      boundaryResult[0] === 'first' &&
-                        boundaryResult['4294967295'] === 'boundary',
-                      '非数组索引边界字段可持久化'
+                      named.items === '["first","second"]',
+                      '普通字段写入保持原数组内容及类型'
                     ),
                     assert.truthy(
-                      protoResult[0] === 'first' &&
-                        Object.prototype.hasOwnProperty.call(
-                          protoResult,
-                          '__proto__'
-                        ) &&
-                        protoResult.__proto__.saved === true,
-                      '__proto__ 作为普通字段持久化'
-                    ),
-                    assert.truthy(
-                      Array.isArray(removedResult) &&
-                        removedResult[0] === 'first' &&
-                        removedResult[1] === 'second',
+                      Array.isArray(JSON.parse(removed.items)) &&
+                        removed.items === '["first","second"]',
                       '同时设置 value 和 remove 时保留数组类型'
                     )
                   ]);
@@ -447,7 +464,7 @@
                   try {
                     sessionStorage.setItem(table, '["first","second"]');
                     var result = layui.sessionData(table);
-                    layui.sessionData(table, { key: 'name', value: 'saved' });
+                    layui.sessionData(table, { key: '1', value: 'changed' });
                     var stored = JSON.parse(sessionStorage.getItem(table));
                     return judge([
                       assert.truthy(
@@ -455,10 +472,10 @@
                         '会话存储读取保留数组'
                       ),
                       assert.truthy(
-                        stored[0] === 'first' &&
-                          stored[1] === 'second' &&
-                          stored.name === 'saved',
-                        '会话存储写入保留数组元素及新增字段'
+                        Array.isArray(stored) &&
+                          stored[0] === 'first' &&
+                          stored[1] === 'changed',
+                        '会话存储写入保留数组类型及元素'
                       )
                     ]);
                   } finally {
@@ -488,6 +505,51 @@
                     layui.util.openWin({ content: '<p>test</p>' });
                     return judge([
                       assert.truthy(calls === 1, '尝试打开窗口且未抛错')
+                    ]);
+                  } finally {
+                    window.open = open;
+                  }
+                }
+              },
+              {
+                id: 'open-win-content',
+                title: '正常窗口写入内容且 url 模式优先',
+                anchors: ['util.js#openWin'],
+                run: function () {
+                  var open = window.open;
+                  var doc = {
+                    opened: 0,
+                    written: [],
+                    closed: 0,
+                    open: function () {
+                      doc.opened++;
+                    },
+                    write: function (html) {
+                      doc.written.push(html);
+                    },
+                    close: function () {
+                      doc.closed++;
+                    }
+                  };
+                  try {
+                    window.open = function () {
+                      return { document: doc };
+                    };
+                    layui.util.openWin({ content: '<p>hello</p>' });
+                    layui.util.openWin({
+                      url: '/target.html',
+                      content: '<p>ignore</p>'
+                    });
+                    return judge([
+                      assert.truthy(
+                        doc.opened === 1 && doc.closed === 1,
+                        '正常窗口执行 document.open 与 close 各一次'
+                      ),
+                      assert.truthy(
+                        doc.written.length === 1 &&
+                          doc.written[0] === '<p>hello</p>',
+                        '仅写入 content 内容，url 模式不写 content'
+                      )
                     ]);
                   } finally {
                     window.open = open;
