@@ -88,6 +88,11 @@
         gap: 8px;
       }
 
+      .frt-case-head .frt-pass,
+      .frt-case-head .frt-fail {
+        white-space: nowrap;
+      }
+
       .frt-case-title {
         font-size: 14px;
       }
@@ -114,7 +119,7 @@
 
     <script src="../../src/layui.js"></script>
     <script>
-      layui.use(['lay', 'jquery', 'layer', 'table'], function () {
+      layui.use(['lay', 'jquery', 'layer', 'table', 'util'], function () {
         'use strict';
 
         var $ = layui.$;
@@ -181,6 +186,316 @@
          * 用例注册表
          */
         var modules = [
+          {
+            id: 'image',
+            title: 'layui 图片预加载',
+            desc: '成功和失败的图片均只触发对应回调。',
+            cases: [
+              {
+                id: 'image-load-callbacks',
+                title: '普通、缓存、零尺寸、损坏和空地址图片',
+                anchors: ['layui.js#img'],
+                run: function () {
+                  var image =
+                    'data:image/png;base64,' +
+                    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=';
+                  var zero =
+                    'data:image/svg+xml,' +
+                    encodeURIComponent(
+                      '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"></svg>'
+                    );
+                  var broken = 'data:image/png;base64,abc';
+                  var results = [];
+
+                  function probe(name, url, expected) {
+                    return new Promise(function (resolve) {
+                      var calls = { success: 0, error: 0 };
+                      var timer = setTimeout(function () {
+                        resolve(assert.truthy(false, name + '回调超时'));
+                      }, 3000);
+                      function finish(type) {
+                        calls[type]++;
+                        setTimeout(function () {
+                          clearTimeout(timer);
+                          resolve(
+                            assert.truthy(
+                              calls[expected] === 1 &&
+                                calls[
+                                  expected === 'success' ? 'error' : 'success'
+                                ] === 0,
+                              name + '仅触发一次对应回调'
+                            )
+                          );
+                        }, 100);
+                      }
+                      layui.img(
+                        url,
+                        function () {
+                          finish('success');
+                        },
+                        function () {
+                          finish('error');
+                        }
+                      );
+                    });
+                  }
+
+                  return [
+                    ['有效图片', image, 'success'],
+                    ['缓存图片', image, 'success'],
+                    ['零尺寸图片', zero, 'success'],
+                    ['缓存零尺寸图片', zero, 'success'],
+                    ['损坏图片', broken, 'error'],
+                    ['缓存损坏图片', broken, 'error'],
+                    ['空地址', '', 'error']
+                  ]
+                    .reduce(function (chain, args) {
+                      return chain.then(function () {
+                        return probe(args[0], args[1], args[2]).then(
+                          function (result) {
+                            results.push(result);
+                          }
+                        );
+                      });
+                    }, Promise.resolve())
+                    .then(function () {
+                      return judge(results);
+                    });
+                }
+              },
+              {
+                id: 'image-cached-return',
+                title: '缓存同步命中时保留回调返回值',
+                anchors: ['layui.js#img'],
+                run: function () {
+                  var ImageConstructor = window.Image;
+                  try {
+                    window.Image = function () {
+                      return { complete: true, naturalWidth: 1 };
+                    };
+                    var value = layui.img('cached', function () {
+                      return 'cached-result';
+                    });
+                    return judge([
+                      assert.truthy(
+                        value === 'cached-result',
+                        '同步回调的返回值与原有行为一致'
+                      )
+                    ]);
+                  } finally {
+                    window.Image = ImageConstructor;
+                  }
+                }
+              },
+              {
+                id: 'image-zero-deferred',
+                title: '零尺寸缓存等待加载事件',
+                anchors: ['layui.js#img'],
+                run: function () {
+                  var ImageConstructor = window.Image;
+                  var image;
+                  var calls = 0;
+                  try {
+                    window.Image = function () {
+                      image = { complete: true, naturalWidth: 0 };
+                      return image;
+                    };
+                    var value = layui.img('zero', function () {
+                      calls++;
+                      return 'result';
+                    });
+                    var deferred = calls === 0 && value === undefined;
+                    image.onload();
+                    return judge([
+                      assert.truthy(deferred, '加载事件前无回调及返回值'),
+                      assert.truthy(calls === 1, '加载事件后触发一次成功回调')
+                    ]);
+                  } finally {
+                    window.Image = ImageConstructor;
+                  }
+                }
+              }
+            ]
+          },
+          {
+            id: 'storage',
+            title: 'layui 本地存储',
+            desc: '读取和修改已有数组表时保留原有数据。',
+            cases: [
+              {
+                id: 'storage-primitive-write',
+                title: '非对象存储值可正常写入',
+                anchors: ['layui.js#data'],
+                run: function () {
+                  var results = ['null', '"text"', '42', 'true'].map(
+                    function (value) {
+                      var storage = { items: value };
+                      layui.data(
+                        'items',
+                        { key: 'name', value: 'saved' },
+                        storage
+                      );
+                      return assert.truthy(
+                        JSON.parse(storage.items).name === 'saved',
+                        value + ' 写入成功'
+                      );
+                    }
+                  );
+                  return judge(results);
+                }
+              },
+              {
+                id: 'storage-array-read',
+                title: '读取数组表不改变数组及其存储值',
+                anchors: ['layui.js#data'],
+                run: function () {
+                  var storage = { items: '["first","second"]' };
+                  var result = layui.data('items', undefined, storage);
+                  var item = layui.data('items', '1', storage);
+                  return judge([
+                    assert.truthy(
+                      Array.isArray(result) && result[0] === 'first',
+                      '整表读取仍返回数组'
+                    ),
+                    assert.truthy(item === 'second', '按索引读取正常'),
+                    assert.truthy(
+                      storage.items === '["first","second"]',
+                      '读取不会覆盖数组内容'
+                    )
+                  ]);
+                }
+              },
+              {
+                id: 'storage-array-write',
+                title: '数组索引及普通字段写入均能持久化',
+                anchors: ['layui.js#data'],
+                run: function () {
+                  var indexed = { items: '["first","second"]' };
+                  var named = { items: '["first","second"]' };
+                  var boundary = { items: '["first"]' };
+                  var proto = { items: '["first"]' };
+                  var removed = { items: '["first","second"]' };
+                  layui.data('items', { key: '1', value: 'changed' }, indexed);
+                  var updated = JSON.parse(indexed.items);
+                  layui.data('items', { key: 'length', value: 1 }, indexed);
+                  layui.data('items', { key: '01', value: 'named' }, named);
+                  layui.data(
+                    'items',
+                    { key: '__proto__', value: { saved: true } },
+                    proto
+                  );
+                  layui.data(
+                    'items',
+                    { key: 'name', value: 'removed', remove: true },
+                    removed
+                  );
+                  layui.data(
+                    'items',
+                    { key: '4294967295', value: 'boundary' },
+                    boundary
+                  );
+                  var indexedResult = JSON.parse(indexed.items);
+                  var namedResult = JSON.parse(named.items);
+                  var boundaryResult = JSON.parse(boundary.items);
+                  var protoResult = JSON.parse(proto.items);
+                  var removedResult = JSON.parse(removed.items);
+                  return judge([
+                    assert.truthy(
+                      Array.isArray(updated) &&
+                        updated[1] === 'changed' &&
+                        Array.isArray(indexedResult) &&
+                        indexedResult.length === 1 &&
+                        indexedResult[0] === 'first',
+                      '索引和 length 写入保留数组语义'
+                    ),
+                    assert.truthy(
+                      !Array.isArray(namedResult) &&
+                        namedResult[0] === 'first' &&
+                        namedResult[1] === 'second' &&
+                        namedResult['01'] === 'named',
+                      '普通字段写入保留原索引及新增字段'
+                    ),
+                    assert.truthy(
+                      boundaryResult[0] === 'first' &&
+                        boundaryResult['4294967295'] === 'boundary',
+                      '非数组索引边界字段可持久化'
+                    ),
+                    assert.truthy(
+                      protoResult[0] === 'first' &&
+                        Object.prototype.hasOwnProperty.call(
+                          protoResult,
+                          '__proto__'
+                        ) &&
+                        protoResult.__proto__.saved === true,
+                      '__proto__ 作为普通字段持久化'
+                    ),
+                    assert.truthy(
+                      Array.isArray(removedResult) &&
+                        removedResult[0] === 'first' &&
+                        removedResult[1] === 'second',
+                      '同时设置 value 和 remove 时保留数组类型'
+                    )
+                  ]);
+                }
+              },
+              {
+                id: 'session-storage-array',
+                title: '会话存储同样保留已有数组',
+                anchors: ['layui.js#sessionData'],
+                run: function () {
+                  var table = 'layui-regression-' + Date.now() + Math.random();
+                  try {
+                    sessionStorage.setItem(table, '["first","second"]');
+                    var result = layui.sessionData(table);
+                    layui.sessionData(table, { key: 'name', value: 'saved' });
+                    var stored = JSON.parse(sessionStorage.getItem(table));
+                    return judge([
+                      assert.truthy(
+                        Array.isArray(result) && result[1] === 'second',
+                        '会话存储读取保留数组'
+                      ),
+                      assert.truthy(
+                        stored[0] === 'first' &&
+                          stored[1] === 'second' &&
+                          stored.name === 'saved',
+                        '会话存储写入保留数组元素及新增字段'
+                      )
+                    ]);
+                  } finally {
+                    sessionStorage.removeItem(table);
+                  }
+                }
+              }
+            ]
+          },
+          {
+            id: 'open-win',
+            title: 'util 新窗口',
+            desc: '窗口被拦截时不再尝试写入内容。',
+            cases: [
+              {
+                id: 'open-win-blocked',
+                title: '弹窗被拦截时不抛错',
+                anchors: ['util.js#openWin'],
+                run: function () {
+                  var open = window.open;
+                  var calls = 0;
+                  try {
+                    window.open = function () {
+                      calls++;
+                      return null;
+                    };
+                    layui.util.openWin({ content: '<p>test</p>' });
+                    return judge([
+                      assert.truthy(calls === 1, '尝试打开窗口且未抛错')
+                    ]);
+                  } finally {
+                    window.open = open;
+                  }
+                }
+              }
+            ]
+          },
           {
             id: 'lay',
             title: 'lay 基础工具',
