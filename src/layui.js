@@ -568,18 +568,24 @@
    */
   Class.prototype.img = function (url, callback, error) {
     var img = new Image();
-    img.src = url;
-    if (img.complete) {
-      return callback(img);
-    }
     img.onload = function () {
       img.onload = null;
-      typeof callback === 'function' && callback(img);
+      img.onerror = null;
+      if (typeof callback === 'function') {
+        return callback(img);
+      }
     };
     img.onerror = function (e) {
+      img.onload = null;
       img.onerror = null;
       typeof error === 'function' && error(e);
     };
+    img.src = url;
+
+    // 缓存命中时同步执行成功回调；无法确定成功时交由事件判定
+    if (img.complete && img.naturalWidth > 0) {
+      return img.onload();
+    }
   };
 
   /**
@@ -713,10 +719,22 @@
       data = {};
     }
 
-    if ('value' in settings) data[settings.key] = settings.value;
-    if (settings.remove) delete data[settings.key];
+    // 写入数据
+    if ('value' in settings) {
+      // 归一化「非对象存储值」为空对象
+      data = data && typeof data === 'object' ? data : {};
+      data[settings.key] = settings.value;
+    }
+
+    // 删除数据
+    if (settings.remove) {
+      delete data[settings.key];
+    }
+
+    // 更新存储
     storage[table] = JSON.stringify(data);
 
+    // 返回数据
     return settings.key ? data[settings.key] : data;
   };
 

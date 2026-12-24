@@ -414,7 +414,10 @@ layui.define(['lay', 'i18n', 'jquery'], function (exports) {
       win =
         options.window ||
         window.open(options.url || '', options.target, options.specs);
-      if (options.url) return;
+
+      // url 模式或窗口被拦截时不做内容写入
+      if (options.url || !win) return;
+
       win.document.open('text/html', 'replace');
       win.document.write(options.content || '');
       win.document.close();
