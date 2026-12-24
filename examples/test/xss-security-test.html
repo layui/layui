@@ -1005,7 +1005,17 @@
     <script src="../../src/layui.js"></script>
     <script>
       layui.use(
-        ['table', 'transfer', 'tree', 'progress', 'layer', 'i18n', 'util'],
+        [
+          'table',
+          'transfer',
+          'tree',
+          'progress',
+          'layer',
+          'form',
+          'upload',
+          'i18n',
+          'util'
+        ],
         function () {
           'use strict';
 
@@ -1015,6 +1025,8 @@
           var tree = layui.tree;
           var progress = layui.progress;
           var layer = layui.layer;
+          var form = layui.form;
+          var upload = layui.upload;
           var lay = layui.lay;
           var i18n = layui.i18n;
           var util = layui.util;
@@ -2747,6 +2759,185 @@
                       if (shade) shade.remove();
                     }
                     return results;
+                  }
+                }
+              ]
+            },
+            {
+              id: 'form',
+              title: 'form 表单',
+              icon: 'layui-icon-form',
+              desc:
+                '开关在切换状态时同步更新文案，<code>title</code> 属性中的内容按纯文本写入，' +
+                '与初始渲染的转义行为保持一致，避免通过状态切换触发 HTML 注入。',
+              cases: [
+                {
+                  id: 'switch-title-text',
+                  title: '开关切换时 title 中的 HTML 按纯文本渲染',
+                  anchors: ['form.js#checkbox', 'util.escape'],
+                  fixture:
+                    '<form class="layui-form" lay-filter="sec-form-switch"></form>',
+                  setup: function (fx) {
+                    fx.find('form').append(
+                      $(
+                        '<input type="checkbox" name="secSwitch" lay-skin="switch">'
+                      ).attr('title', PAYLOAD.text + '|关闭')
+                    );
+                    form.render('checkbox', 'sec-form-switch');
+                  },
+                  run: function (fx) {
+                    var root = fx[0];
+                    var input = root.querySelector('input[name="secSwitch"]');
+                    var switchElem = root.querySelector('.layui-form-switch');
+                    var titleElem = switchElem.querySelector('div');
+
+                    // 先还原为未选中状态，保证重复运行时用例结果稳定
+                    input.checked = false;
+                    var initialText = titleElem.textContent.trim();
+                    switchElem.click();
+
+                    var toggledText = titleElem.textContent.trim();
+                    var injected = titleElem.querySelectorAll('img').length;
+
+                    // 切回未选中状态，恢复初始文案
+                    switchElem.click();
+
+                    return judge([
+                      assert.truthy(
+                        initialText === '关闭',
+                        '初始文案：期望 "关闭"，实际 ' + show(initialText)
+                      ),
+                      assert.truthy(
+                        toggledText === PAYLOAD.text,
+                        '切换后文案：期望 ' +
+                          show(PAYLOAD.text) +
+                          '，实际 ' +
+                          show(toggledText)
+                      ),
+                      assert.truthy(
+                        injected === 0,
+                        '开关文案内 img 数量：期望 0，实际 ' + injected
+                      ),
+                      assert.text(root, '.layui-form-switch div', '关闭')
+                    ]);
+                  }
+                },
+                {
+                  id: 'switch-title-entity',
+                  title: '开关切换时标题中的 & 与尖括号按字面显示',
+                  anchors: ['form.js#checkbox', 'util.escape'],
+                  fixture:
+                    '<form class="layui-form" lay-filter="sec-form-switch-entity">' +
+                    '<input type="checkbox" name="secSwitchEntity" lay-skin="switch" title="A &amp; B &lt;C&gt;|OFF">' +
+                    '</form>',
+                  setup: function (fx) {
+                    form.render('checkbox', 'sec-form-switch-entity');
+                  },
+                  run: function (fx) {
+                    var root = fx[0];
+                    var input = root.querySelector(
+                      'input[name="secSwitchEntity"]'
+                    );
+                    var switchElem = root.querySelector('.layui-form-switch');
+
+                    input.checked = false;
+                    switchElem.click();
+                    var checkedText = switchElem
+                      .querySelector('div')
+                      .textContent.trim();
+
+                    switchElem.click();
+
+                    return judge([
+                      assert.truthy(
+                        checkedText === 'A & B <C>',
+                        '切换后文案：期望 ' +
+                          show('A & B <C>') +
+                          '，实际 ' +
+                          show(checkedText)
+                      ),
+                      assert.none(root, '.layui-form-switch div *'),
+                      assert.text(root, '.layui-form-switch div', 'OFF')
+                    ]);
+                  }
+                }
+              ]
+            },
+            {
+              id: 'upload',
+              title: 'upload 上传',
+              icon: 'layui-icon-upload',
+              desc:
+                '手动上传模式下，选择文件后的文件名提示按纯文本写入，' +
+                '文件名中的 HTML 不会被执行或解析。',
+              cases: [
+                {
+                  id: 'choose-text-escaped',
+                  title: '文件名中的 HTML 按纯文本渲染',
+                  anchors: ['upload.js#setChooseText', 'lay.escape'],
+                  fixture:
+                    '<button type="button" class="layui-btn" id="sec-upload-escaped">选择文件</button>',
+                  setup: function (fx) {
+                    upload.render({
+                      elem: fx.find('button')[0],
+                      auto: false,
+                      accept: 'file',
+                      url: '/__stub'
+                    });
+                  },
+                  run: function (fx) {
+                    var root = fx[0];
+                    var elemFile = root.querySelector('.layui-upload-file');
+                    var fileName = PAYLOAD.text + '.txt';
+                    var dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(
+                      new File(['x'], fileName, { type: 'text/plain' })
+                    );
+                    elemFile.files = dataTransfer.files;
+                    $(elemFile).trigger('change');
+
+                    var choose = root.querySelector('.layui-upload-choose');
+                    return judge([
+                      assert.truthy(!!choose, '应插入文件名提示元素'),
+                      assert.truthy(
+                        choose && choose.textContent === fileName,
+                        '文件名提示文本：期望 ' +
+                          show(fileName) +
+                          '，实际 ' +
+                          show(choose && choose.textContent)
+                      ),
+                      assert.none(root, '.layui-upload-choose img')
+                    ]);
+                  }
+                },
+                {
+                  id: 'choose-text-entity',
+                  title: '文件名中的 & 与尖括号按字面显示',
+                  anchors: ['upload.js#setChooseText', 'lay.escape'],
+                  fixture:
+                    '<button type="button" class="layui-btn" id="sec-upload-entity">选择文件</button>',
+                  setup: function (fx) {
+                    upload.render({
+                      elem: fx.find('button')[0],
+                      auto: false,
+                      accept: 'file',
+                      url: '/__stub'
+                    });
+                  },
+                  run: function (fx) {
+                    var root = fx[0];
+                    var elemFile = root.querySelector('.layui-upload-file');
+                    var fileName = 'A & B <C>.txt';
+                    var dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(
+                      new File(['x'], fileName, { type: 'text/plain' })
+                    );
+                    elemFile.files = dataTransfer.files;
+                    $(elemFile).trigger('change');
+                    return judge([
+                      assert.text(root, '.layui-upload-choose', fileName),
+                      assert.none(root, '.layui-upload-choose *')
+                    ]);
                   }
                 }
               ]

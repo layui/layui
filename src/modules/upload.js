@@ -755,7 +755,11 @@ layui.define(['lay', 'i18n', 'layer'], function (exports) {
       that.upload(null, 'choose');
       if (that.isFile() || options.choose) return;
       elemFile.after(
-        '<span class="layui-inline ' + ELEM_CHOOSE + '">' + value + '</span>'
+        '<span class="layui-inline ' +
+          ELEM_CHOOSE +
+          '">' +
+          lay.escape(value) +
+          '</span>'
       );
     };
 
