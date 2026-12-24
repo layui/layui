@@ -744,10 +744,12 @@ layui.define(['lay', 'i18n', 'layer'], function (exports) {
       var value =
         files.length > 1
           ? i18n.$t('upload.chooseText', { length: files.length })
-          : (files[0] || {}).name ||
-            elemFile[0].value.match(/[^/\\]+\..+/g) ||
-            [] ||
-            '';
+          : lay.escape(
+              (files[0] || {}).name ||
+                elemFile[0].value.match(/[^/\\]+\..+/g) ||
+                [] ||
+                ''
+            );
 
       if (elemFile.next().hasClass(ELEM_CHOOSE)) {
         elemFile.next().remove();
@@ -755,11 +757,7 @@ layui.define(['lay', 'i18n', 'layer'], function (exports) {
       that.upload(null, 'choose');
       if (that.isFile() || options.choose) return;
       elemFile.after(
-        '<span class="layui-inline ' +
-          ELEM_CHOOSE +
-          '">' +
-          lay.escape(value) +
-          '</span>'
+        '<span class="layui-inline ' + ELEM_CHOOSE + '">' + value + '</span>'
       );
     };
 
