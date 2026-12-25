@@ -1274,7 +1274,7 @@ layui.define(['lay', 'i18n', 'layer', 'util'], function (exports) {
               var title = (
                 reElem.next('*[lay-checkbox]')[0]
                   ? reElem.next().html()
-                  : check.attr('title') || ''
+                  : util.escape(check.attr('title') || '')
               ).split('|');
               reElem
                 .children('div')

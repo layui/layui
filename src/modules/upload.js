@@ -744,10 +744,12 @@ layui.define(['lay', 'i18n', 'layer'], function (exports) {
       var value =
         files.length > 1
           ? i18n.$t('upload.chooseText', { length: files.length })
-          : (files[0] || {}).name ||
-            elemFile[0].value.match(/[^/\\]+\..+/g) ||
-            [] ||
-            '';
+          : lay.escape(
+              (files[0] || {}).name ||
+                elemFile[0].value.match(/[^/\\]+\..+/g) ||
+                [] ||
+                ''
+            );
 
       if (elemFile.next().hasClass(ELEM_CHOOSE)) {
         elemFile.next().remove();
