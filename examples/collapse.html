@@ -65,6 +65,23 @@
       </div>
     </div>
 
+    <br />
+    <h2>嵌套的末级链接不显示折叠图标：</h2>
+    <br />
+    <div class="layui-collapse" lay-accordion>
+      <div class="layui-colla-item layui-show">
+        <h3 class="layui-colla-title">导航</h3>
+        <div class="layui-colla-content">
+          <div class="layui-collapse">
+            <a class="layui-colla-title" href="./element.html">常用元素</a>
+          </div>
+        </div>
+      </div>
+      <div class="layui-colla-item">
+        <a class="layui-colla-title" href="./form.html">表单（无内容项）</a>
+      </div>
+    </div>
+
     <script src="../src/layui.js"></script>
     <script>
       layui.use('element', function () {

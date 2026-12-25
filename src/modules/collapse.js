@@ -26,13 +26,21 @@ layui.define('component', function (exports) {
         var elemItem = $(this).find('.layui-colla-item');
         elemItem.each(function () {
           var othis = $(this);
-          var elemTitle = othis.find('.layui-colla-title');
-          var elemCont = othis.find('.layui-colla-content');
-          var isNone = elemCont.css('display') === 'none';
+          var elemTitle = othis.children('.layui-colla-title');
+          var elemCont = othis.children('.layui-colla-content');
           var clickEventName = 'click.lay_collapse_click';
 
           // 初始状态
           elemTitle.find('.layui-colla-icon').remove();
+          elemTitle.off(clickEventName, event.titleClick);
+
+          // 无直接内容子级时不显示折叠图标，也不绑定折叠点击事件
+          if (!elemCont.length) {
+            othis.removeClass(CONST.CLASS_SHOW);
+            return;
+          }
+
+          var isNone = elemCont.css('display') === 'none';
           elemTitle.append(
             '<i class="layui-icon layui-icon-right layui-colla-icon"></i>'
           );
@@ -44,9 +52,7 @@ layui.define('component', function (exports) {
           }
 
           // 点击标题
-          elemTitle
-            .off(clickEventName, event.titleClick)
-            .on(clickEventName, event.titleClick);
+          elemTitle.on(clickEventName, event.titleClick);
         });
       });
     }
