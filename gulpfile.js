@@ -78,11 +78,12 @@ const js = () => {
 // csp js
 const csp = () => {
   let src = config.jsEntry;
+  // CSP 映射以预编译后的源码为基准
   return gulp
     .src(src)
-    .pipe(sourcemaps.init())
     .pipe(replace(/^[\s\S]*$/g, precompileLaytplBlocks))
     .pipe(replace(config.cspFlagPattern, 'true'))
+    .pipe(sourcemaps.init())
     .pipe(concat('layui.csp.js', { newLine: '' }))
     .pipe(uglify(config.uglifyOptions))
     .pipe(header(config.comment))
