@@ -992,8 +992,10 @@
       'padding-right': config.closeBtn ? '30px' : ''
     });
     layero.css({
-      left: goal.tipLeft - (config.fixed ? win.scrollLeft() : 0),
-      top: goal.tipTop - (config.fixed ? win.scrollTop() : 0)
+      left: ready.roundByDPR(
+        goal.tipLeft - (config.fixed ? win.scrollLeft() : 0)
+      ),
+      top: ready.roundByDPR(goal.tipTop - (config.fixed ? win.scrollTop() : 0))
     });
   };
 
@@ -1371,16 +1373,26 @@
     return deferred.promise();
   };
 
+  // 自动坐标对齐设备像素，避免动画后悬停重绘偏移（#1471）
+  ready.roundByDPR = function (value) {
+    var pixelRatio = window.devicePixelRatio || 1;
+    return Math.round(value * pixelRatio) / pixelRatio;
+  };
+
   ready.updatePosition = function (layero, config) {
     var area = [layero.outerWidth(), layero.outerHeight()];
     var coords = {
       offsetTop: (win.height() - area[1]) / 2,
       offsetLeft: (win.width() - area[0]) / 2
     };
+    var autoTop = true;
+    var autoLeft = true;
 
     if (typeof config.offset === 'object') {
       coords.offsetTop = config.offset[0];
+      autoTop = false;
       coords.offsetLeft = config.offset[1] || coords.offsetLeft;
+      autoLeft = !config.offset[1];
     } else if (config.offset !== 'auto') {
       if (config.offset === 't') {
         // 上
@@ -1412,6 +1424,7 @@
         coords.offsetLeft = win.width() - area[0];
       } else {
         coords.offsetTop = config.offset;
+        autoTop = false;
       }
     }
 
@@ -1430,13 +1443,15 @@
     if (layero.data('maxminStatus') === 'min') {
       coords.offsetTop =
         win.height() - (layero.find(doms[1]).outerHeight() || 0);
+      autoTop = true;
       coords.offsetLeft = layero.css('left');
+      autoLeft = false;
     }
 
-    // 设置坐标
+    // 只对齐自动计算的轴，显式坐标保持原行为
     layero.css({
-      top: coords.offsetTop,
-      left: coords.offsetLeft
+      top: autoTop ? ready.roundByDPR(coords.offsetTop) : coords.offsetTop,
+      left: autoLeft ? ready.roundByDPR(coords.offsetLeft) : coords.offsetLeft
     });
 
     return coords;
