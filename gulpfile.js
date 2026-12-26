@@ -22,11 +22,13 @@ const config = {
   modules:
     'layui.all,lay,i18n,laytpl,laypage,laydate,jquery,component,layer,util,dropdown,slider,colorpicker,tab,nav,breadcrumb,progress,collapse,element,upload,form,table,treeTable,tabs,tree,transfer,carousel,rate,flow,code',
   // CSP 编译期特性标识
-  cspFlagPattern: /__LAYUI_CSP__/g,
-  // 源码 DEBUG 辅助变量，不会进入构建产物
-  debugPattern: /\bvar\s+__LAYUI_CSP__\b\s*;/g,
+  cspFlagPattern: /\b__CSP_BUILD__\b/g,
   // JS 压缩参数
   uglifyOptions: {
+    compress: {
+      reduce_vars: true,
+      toplevel: 'vars'
+    },
     output: {
       ascii_only: true // escape Unicode characters in strings and regexps
     },
@@ -64,10 +66,9 @@ const js = () => {
   return gulp
     .src(src)
     .pipe(sourcemaps.init())
-    .pipe(replace(config.debugPattern, ''))
     .pipe(replace(config.cspFlagPattern, 'false'))
-    .pipe(uglify(config.uglifyOptions))
     .pipe(concat('layui.js', { newLine: '' }))
+    .pipe(uglify(config.uglifyOptions))
     .pipe(header(config.comment))
     .pipe(validateBundle('js'))
     .pipe(sourcemaps.write('.'))
@@ -80,11 +81,10 @@ const csp = () => {
   return gulp
     .src(src)
     .pipe(sourcemaps.init())
-    .pipe(replace(config.debugPattern, ''))
     .pipe(replace(/^[\s\S]*$/g, precompileLaytplBlocks))
     .pipe(replace(config.cspFlagPattern, 'true'))
-    .pipe(uglify(config.uglifyOptions))
     .pipe(concat('layui.csp.js', { newLine: '' }))
+    .pipe(uglify(config.uglifyOptions))
     .pipe(header(config.comment))
     .pipe(validateBundle('csp'))
     .pipe(sourcemaps.write('.'))
@@ -251,14 +251,14 @@ const bundleValidationRules = {
   js: [
     {
       name: 'compile flag removed',
-      pattern: /__LAYUI_CSP__/,
+      pattern: /\b__(?:LAYUI_CSP|CSP_BUILD)__\b/,
       expect: 'absent'
     }
   ],
   csp: [
     {
       name: 'compile flag removed',
-      pattern: /__LAYUI_CSP__/,
+      pattern: /\b__(?:LAYUI_CSP|CSP_BUILD)__\b/,
       expect: 'absent'
     },
     {
