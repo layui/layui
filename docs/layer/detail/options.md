@@ -199,6 +199,17 @@ layer.open({
 
 当设置边缘坐标时，可配合 `anim` 属性实现抽屉弹出效果。
 
+在一些 Windows 设备上启用缩放功能时，Chrome 浏览器中特定样式的文本可能会发生轻微偏移或模糊，可通过以下方法解决：
+
+```js
+function roundByDPR(value) {
+  var dpr = window.devicePixelRatio || 1;
+  return Math.round(value * dpr) / dpr;
+}
+
+offset: [roundByDPR(106.5) + 'px', roundByDPR(120.6) + 'px']
+```
+
 </td>
 <td>string<br>array</td>
 <td>

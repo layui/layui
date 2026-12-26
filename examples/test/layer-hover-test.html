@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>layer 悬停偏移回归 - layui</title>
+    <link rel="stylesheet" href="../../src/css/layui.css" />
+    <style>
+      body {
+        min-height: 2400px;
+        padding: 24px;
+      }
+      .lht-controls {
+        margin: 20px 0;
+        line-height: 36px;
+      }
+      .lht-controls select {
+        height: 32px;
+        margin-right: 12px;
+      }
+      .lht-content {
+        width: 500px;
+        padding: 20px;
+      }
+      .lht-content a:hover {
+        color: #16b777;
+      }
+      .lht-tips-content {
+        width: 210px;
+      }
+      .lht-tips-content a {
+        color: #fff;
+      }
+      .lht-tips-content a:hover {
+        color: #16b777;
+      }
+      .lht-fixed {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        padding: 6px 12px;
+        background: #1e9fff;
+        color: #fff;
+      }
+      .lht-transform {
+        will-change: transform;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>layer 悬停偏移回归（#1471）</h2>
+    <p>
+      Chromium 浏览器，屏幕缩放 125%，浏览器缩放 90%，窗口宽度约
+      1000px。页面有滚动条，打开弹层后隐藏滚动条。
+    </p>
+    <p>
+      调整窗口后再打开弹层。等动画结束，反复悬停内容链接及底部按钮，观察文字是否移动。
+      DOM
+      坐标不变不代表文字绘制位置不变。选择“原始定位”可对照修复前未对齐设备像素的自动坐标，
+      仅在本页设置原始显示坐标，不改写 offset。
+    </p>
+    <p>
+      默认保持 fixed 居中的最小复现；可切换 absolute 或显式小数坐标进行验收。
+      显式坐标保持原有行为，默认定位与原始定位应一致。 测试 absolute
+      时可先滚动页面再打开弹层，原始对照按旧语义仅加一次滚动偏移。
+    </p>
+    <p>
+      动画 0、1、3（缩放）和 4（旋转）是重点，2、5、6 和抽屉动画用于对照。 fixed
+      后代和底部按钮默认不加入最小复现，可另行勾选测试。fixed
+      标记、图片层工具栏和翻页箭头应按视口定位，而不是按弹层定位。
+    </p>
+    <p>
+      tips 跟随触发按钮，可切换四个方向；不使用 offset，且不应用“原始定位”对照。
+      prompt 可切换文本、密码和多行输入，始终保留确定、取消按钮用于悬停测试。
+      tips 不自动关闭，可用“关闭测试层”按钮清理。
+    </p>
+    <div class="lht-controls">
+      <label for="lht-anim">动画</label>
+      <select id="lht-anim">
+        <option value="0">0 - 缩放</option>
+        <option value="1">1 - 从上方缩放进入</option>
+        <option value="2">2 - 从下方进入</option>
+        <option value="3">3 - 从左侧缩放进入</option>
+        <option value="4">4 - 旋转进入</option>
+        <option value="5">5 - 淡入</option>
+        <option value="6">6 - 抖动</option>
+        <option value="slideDown">slideDown</option>
+        <option value="slideLeft">slideLeft</option>
+        <option value="slideUp">slideUp</option>
+        <option value="slideRight">slideRight</option>
+        <option value="-1">关闭动画</option>
+      </select>
+      <label for="lht-render">定位对照</label>
+      <select id="lht-render">
+        <option value="">默认定位（修复后）</option>
+        <option value="lht-original">原始定位（修复前）</option>
+        <option value="lht-transform">旧 transform 方案（包含块对照）</option>
+      </select>
+      <label for="lht-position">定位方式</label>
+      <select id="lht-position">
+        <option value="fixed">fixed（默认）</option>
+        <option value="absolute">absolute（fixed: false）</option>
+      </select>
+      <label for="lht-offset">坐标</label>
+      <select id="lht-offset">
+        <option value="auto">auto（居中，默认）</option>
+        <option value="explicit">
+          显式坐标（top: 100.25px，left: 120.25px）
+        </option>
+      </select>
+      <label for="lht-tips-side">tips 方向</label>
+      <select id="lht-tips-side">
+        <option value="1">上</option>
+        <option value="2">右</option>
+        <option value="3" selected>下</option>
+        <option value="4">左</option>
+      </select>
+      <label for="lht-prompt-type">prompt 类型</label>
+      <select id="lht-prompt-type">
+        <option value="text">文本</option>
+        <option value="password">密码</option>
+        <option value="textarea">多行文本</option>
+      </select>
+      <label>
+        <input id="lht-scrollbar" type="checkbox" /> 允许页面滚动条
+      </label>
+      <label> <input id="lht-btn" type="checkbox" /> 显示底部按钮 </label>
+      <label> <input id="lht-fixed" type="checkbox" /> 测试 fixed 后代 </label>
+      <button id="lht-open" type="button" class="layui-btn">打开弹层</button>
+      <button id="lht-photos" type="button" class="layui-btn layui-btn-primary">
+        图片层
+      </button>
+      <button id="lht-tips" type="button" class="layui-btn layui-btn-primary">
+        tips
+      </button>
+      <button id="lht-prompt" type="button" class="layui-btn layui-btn-primary">
+        prompt
+      </button>
+      <button id="lht-close" type="button" class="layui-btn layui-btn-primary">
+        关闭测试层
+      </button>
+    </div>
+    <p id="lht-viewport"></p>
+    <script src="../../src/layui.js"></script>
+    <script>
+      layui.use(['layer', 'jquery'], function () {
+        var $ = layui.$;
+        var layer = layui.layer;
+
+        function updateViewport() {
+          $('#lht-viewport').text(
+            '当前视口：' +
+              window.innerWidth +
+              ' × ' +
+              window.innerHeight +
+              '；devicePixelRatio：' +
+              window.devicePixelRatio
+          );
+        }
+        $(window).on('resize', updateViewport);
+        updateViewport();
+
+        function getPositionOptions() {
+          return {
+            fixed: $('#lht-position').val() !== 'absolute',
+            offset:
+              $('#lht-offset').val() === 'explicit'
+                ? ['100.25px', '120.25px']
+                : 'auto'
+          };
+        }
+
+        function fixedMarker() {
+          return $('#lht-fixed').prop('checked')
+            ? '<div class="lht-fixed">fixed 视口定位标记</div>'
+            : '';
+        }
+
+        function useOriginalPosition(layero) {
+          if (!layero.hasClass('lht-original')) return;
+          var config = layero.data('config');
+          var coords = [
+            ($(window).height() - layero.outerHeight()) / 2,
+            ($(window).width() - layero.outerWidth()) / 2
+          ];
+          // 本页只提供 auto 和显式 px 坐标，按旧语义计算，不改写 offset
+          if (typeof config.offset === 'object') {
+            coords[0] = parseFloat(config.offset[0]);
+            coords[1] = parseFloat(config.offset[1] || coords[1]);
+          }
+          if (!config.fixed) {
+            coords[0] += $(window).scrollTop();
+            coords[1] += $(window).scrollLeft();
+          }
+          // 在 success/tab 中设置原始显示坐标，保留原始坐标对照
+          layero.css({ top: coords[0], left: coords[1] });
+        }
+
+        $('#lht-open').on('click', function () {
+          var position = getPositionOptions();
+          var content = $(
+            '<div><div class="lht-content">' +
+              '<a href="#hover">鼠标悬浮到这个上面，文字会细微往左偏移（要打开控制台）</a> ' +
+              '<a href="#privacy">《隐私协议》</a>' +
+              fixedMarker() +
+              '</div></div>'
+          );
+          $('body').append(content);
+          var index = layer.open({
+            type: 1,
+            title: false,
+            closeBtn: 0,
+            anim: $('#lht-anim').val(),
+            skin: $('#lht-render').val(),
+            fixed: position.fixed,
+            offset: position.offset,
+            scrollbar: $('#lht-scrollbar').prop('checked'),
+            shadeClose: true,
+            btn: $('#lht-btn').prop('checked') ? ['确定', '取消'] : false,
+            content: content,
+            success: useOriginalPosition,
+            end: function () {
+              content.remove();
+            }
+          });
+          window.__layerHoverTest = { index: index };
+        });
+
+        $('#lht-tips').on('click', function () {
+          var position = getPositionOptions();
+          var render = $('#lht-render').val();
+          var index = layer.tips(
+            '<div class="lht-tips-content">' +
+              '<a href="#tips-hover">悬停这个链接，观察文字是否偏移</a> ' +
+              '<a href="#tips-privacy">《隐私协议》</a>' +
+              fixedMarker() +
+              '</div>',
+            this,
+            {
+              tips: [parseInt($('#lht-tips-side').val(), 10), '#333'],
+              time: 0,
+              anim: $('#lht-anim').val(),
+              skin: render === 'lht-transform' ? render : '',
+              fixed: position.fixed,
+              scrollbar: $('#lht-scrollbar').prop('checked')
+            }
+          );
+          window.__layerHoverTest = { index: index };
+        });
+
+        $('#lht-prompt').on('click', function () {
+          var position = getPositionOptions();
+          var formType = $('#lht-prompt-type').val();
+          var index = layer.prompt(
+            {
+              title: 'prompt 悬停回归',
+              formType: formType,
+              value: '悬停确定、取消按钮，观察文字是否移动',
+              area: formType === 'textarea' ? ['360px', '120px'] : undefined,
+              anim: $('#lht-anim').val(),
+              skin: 'layui-layer-prompt ' + $('#lht-render').val(),
+              fixed: position.fixed,
+              offset: position.offset,
+              scrollbar: $('#lht-scrollbar').prop('checked'),
+              success: function (layero) {
+                layero.append(fixedMarker());
+                useOriginalPosition(layero);
+              }
+            },
+            function (value, index) {
+              layer.close(index);
+            }
+          );
+          window.__layerHoverTest = { index: index };
+        });
+
+        $('#lht-close').on('click', function () {
+          layer.closeAll();
+          window.__layerHoverTest = null;
+        });
+
+        $('#lht-photos').on('click', function () {
+          var position = getPositionOptions();
+          var image =
+            'data:image/svg+xml,' +
+            encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480">' +
+                '<rect width="640" height="480" fill="#1e9fff"/>' +
+                '<text x="240" y="250" fill="white" font-size="48">Layer</text>' +
+                '</svg>'
+            );
+          layer.photos({
+            photos: {
+              title: 'fixed 布局回归',
+              data: [
+                { alt: '第一张图片', src: image },
+                { alt: '第二张图片', src: image }
+              ]
+            },
+            toolbar: true,
+            footer: true,
+            skin: 'layui-layer-photos ' + $('#lht-render').val(),
+            fixed: position.fixed,
+            offset: position.offset,
+            // tab 在图片层每次创建的 success 中调用，翻页后仍应用原始坐标
+            tab: function (photo, layero) {
+              useOriginalPosition(layero);
+              window.__layerHoverTest = {
+                index: parseInt(layero.attr('times'), 10)
+              };
+            }
+          });
+        });
+      });
+    </script>
+  </body>
+</html>
