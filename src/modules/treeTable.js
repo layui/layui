@@ -88,6 +88,7 @@ layui.define(['table'], function (exports) {
   var LAY_EXPAND = 'LAY_EXPAND';
   var LAY_HAS_EXPANDED = 'LAY_HAS_EXPANDED';
   var LAY_ASYNC_STATUS = 'LAY_ASYNC_STATUS';
+  var LAY_ASYNC_TOKEN = 'LAY_ASYNC_TOKEN';
   var LAY_CASCADE = ['all', 'parent', 'children', 'none'];
   var HTML_TAG_RE = /<[^>]+?>/;
   var ICON_PROPS = [
@@ -792,12 +793,17 @@ layui.define(['table'], function (exports) {
           (!trData[LAY_ASYNC_STATUS] || trData[LAY_ASYNC_STATUS] === 'error')
         ) {
           trData[LAY_ASYNC_STATUS] = 'loading';
+          // 请求序号
+          var asyncToken = (trData[LAY_ASYNC_TOKEN] =
+            (trData[LAY_ASYNC_TOKEN] || 0) + 1);
           flexIconElem.html(
             '<i class="layui-icon layui-icon-loading layui-anim layui-anim-loop layui-anim-rotate"></i>'
           );
 
           // 异步获取子节点数据成功之后处理方法
           var asyncSuccessFn = function (data) {
+            // 过期响应直接丢弃（自定义 format 时未经过 ajax 回调的校验）
+            if (trData[LAY_ASYNC_TOKEN] !== asyncToken) return;
             trData[LAY_ASYNC_STATUS] = 'success';
             trData[customName.children] = data;
             treeTableThat.initData(
@@ -856,6 +862,8 @@ layui.define(['table'], function (exports) {
             jsonpCallback: asyncJsonpCallback,
             headers: asyncHeaders || {},
             success: function (res) {
+              // 过期响应直接丢弃（如节点被快速重复展开时，先前的请求延迟到达）
+              if (trData[LAY_ASYNC_TOKEN] !== asyncToken) return;
               // 若有数据解析的回调，则获得其返回的数据
               if (typeof asyncParseData === 'function') {
                 res = asyncParseData.call(options, res) || res;
@@ -864,7 +872,6 @@ layui.define(['table'], function (exports) {
               if (res[asyncResponse.statusName] != asyncResponse.statusCode) {
                 trData[LAY_ASYNC_STATUS] = 'error';
                 trData[LAY_EXPAND] = false;
-                // 异常处理 todo
                 flexIconElem.html(
                   '<i class="layui-icon layui-icon-refresh"></i>'
                 );
@@ -875,9 +882,14 @@ layui.define(['table'], function (exports) {
               }
             },
             error: function (e, msg) {
+              // 过期响应直接丢弃
+              if (trData[LAY_ASYNC_TOKEN] !== asyncToken) return;
               trData[LAY_ASYNC_STATUS] = 'error';
               trData[LAY_EXPAND] = false;
-              // 异常处理 todo
+              // 恢复展开图标，避免折叠图标停留在加载状态
+              flexIconElem.html(
+                '<i class="layui-icon layui-icon-refresh"></i>'
+              );
               typeof options.error === 'function' && options.error(e, msg);
             }
           };
@@ -2069,18 +2081,21 @@ layui.define(['table'], function (exports) {
       return value[checkName] || (includeHalfCheck && value[LAY_CHECKBOX_HALF]);
     });
 
-    var isAll = true;
-    layui.each(
+    // 计算 isAll 时排除禁用行，与 updateCheckStatus 保持一致
+    var checkAllData = (
       treeOptions.data.cascade === 'all'
         ? table.cache[id]
-        : treeTable.getData(id, true),
-      function (i1, item1) {
-        if (!item1[checkName]) {
-          isAll = false;
-          return true;
-        }
+        : treeTable.getData(id, true)
+    ).filter(function (item) {
+      return !item[options.disabledName];
+    });
+    var isAll = checkAllData.length > 0;
+    layui.each(checkAllData, function (i1, item1) {
+      if (!item1[checkName]) {
+        isAll = false;
+        return true;
       }
-    );
+    });
 
     return {
       data: checkedData,
