@@ -803,7 +803,12 @@ layui.define(['table'], function (exports) {
           // 异步获取子节点数据成功之后处理方法
           var asyncSuccessFn = function (data) {
             // 过期响应直接丢弃（自定义 format 时未经过 ajax 回调的校验）
-            if (trData[LAY_ASYNC_TOKEN] !== asyncToken) return;
+            if (
+              trData[LAY_ASYNC_TOKEN] !== asyncToken ||
+              treeTableThat.getNodeDataByIndex(dataIndex) !== trData
+            ) {
+              return;
+            }
             trData[LAY_ASYNC_STATUS] = 'success';
             trData[customName.children] = data;
             treeTableThat.initData(
@@ -2035,6 +2040,8 @@ layui.define(['table'], function (exports) {
       // 去掉父节点的已经展开过的状态，重新执行一次展开的方法
       parentNode[LAY_HAS_EXPANDED] = false;
       parentNode[LAY_ASYNC_STATUS] = 'local'; // 转为本地数据，应该规定异步加载子节点的时候addNodes的规则
+      // 使加载中的异步响应失效，避免覆盖新增的本地子节点
+      parentNode[LAY_ASYNC_TOKEN] = (parentNode[LAY_ASYNC_TOKEN] || 0) + 1;
       expandNode(
         {
           trElem: tableViewElem.find('tr[lay-data-index="' + parentIndex + '"]')
