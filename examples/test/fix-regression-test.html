@@ -785,13 +785,16 @@
                     var results = [];
                     var calls = [];
                     var onSuccess = function (layero, index, that) {
-                      if (
-                        that &&
-                        that.index === index &&
-                        that.layero === layero
-                      ) {
-                        calls.push(index);
-                      }
+                      calls.push(index);
+                      results.push(
+                        assert.truthy(
+                          arguments.length === 3 &&
+                            that &&
+                            that.index === index &&
+                            that.layero === layero,
+                          '每次 success 调用都收到匹配的弹层元素、索引和实例'
+                        )
+                      );
                     };
 
                     layui.each(['prompt', 'tab'], function (_, name) {
@@ -820,6 +823,8 @@
                     var current;
                     var indexes = [];
                     var ImageConstructor = window.Image;
+                    var showMessage = layer.msg;
+                    var failed = false;
                     calls = [];
                     try {
                       // 模拟已缓存的图片，使打开和切换都同步完成
@@ -844,7 +849,20 @@
                           '相册首次点击和切换图片时均收到当前层的索引和实例'
                         )
                       );
+                      layer.close(Number(current.attr('times')));
+                      current = null;
+                      layer.msg = function () {
+                        failed = true;
+                      };
+                      $('<img src="">').appendTo(gallery).trigger('click');
+                      results.push(
+                        assert.truthy(
+                          failed && indexes.length === 2 && calls.length === 2,
+                          '空地址图片走错误提示，不触发 tab 或 success'
+                        )
+                      );
                     } finally {
+                      layer.msg = showMessage;
                       window.Image = ImageConstructor;
                       if (current) layer.close(Number(current.attr('times')));
                       gallery.remove();
