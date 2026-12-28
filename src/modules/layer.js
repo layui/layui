@@ -1875,7 +1875,12 @@
     return cache.skin ? ' ' + cache.skin + ' ' + cache.skin + '-' + type : '';
   };
 
-  // 仿系统 prompt
+  /**
+   * 打开输入层，设置初始值并聚焦后调用 success(layero, index, that)。
+   * @param {Object|Function} [options] 默认显示单行文本框，也可直接传入确认回调。
+   * @param {Function} [yes] 确认时接收输入值、弹层索引和输入框。
+   * @returns {number} 弹层索引。
+   */
   layer.prompt = function (options, yes) {
     var style = '';
     var placeholder = '';
@@ -1965,7 +1970,11 @@
     );
   };
 
-  // tab 层
+  /**
+   * 打开选项卡层，绑定切换事件后调用 success(layero, index, that)。
+   * @param {Object} [options] 通过 tab 提供选项卡，change 接收切换后的选项卡下标。
+   * @returns {number} 弹层索引，与选项卡下标不同。
+   */
   layer.tab = function (options) {
     options = options || {};
 
@@ -2035,7 +2044,14 @@
     );
   };
 
-  // 图片层
+  /**
+   * 打开相册，或在指定容器上绑定图片点击事件。每次成功打开图片层时，
+   * 先调用 tab，再调用 success(layero, index, that)，包括切换图片时。
+   * @param {Object} options 通过 photos 提供相册数据、选择器或 jQuery 对象。
+   * @param {boolean} [loop] 内部使用，标记已绑定的容器。
+   * @param {boolean} [key] 内部使用，切换图片时禁用动画。
+   * @returns {number|undefined} 数据列表为空时返回提示层索引，否则不返回图片层索引。
+   */
   layer.photos = function (options, loop, key) {
     var dict = {};
 
@@ -2282,6 +2298,8 @@
 
     // 图片预加载
     function loadImage(url, callback, error) {
+      // 空地址的图片也可能满足 complete，不能据此判定加载成功。
+      if (!url || /^\s*$/.test(url)) return error();
       var img = new Image();
       img.src = url;
       if (img.complete) {
