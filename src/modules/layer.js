@@ -2298,8 +2298,8 @@
 
     // 图片预加载
     function loadImage(url, callback, error) {
-      // 空地址的图片也可能满足 complete，不能据此判定加载成功。
-      if (!url || /^\s*$/.test(url)) return error();
+      // 空地址也可能满足 complete。只排除 ASCII 空白，全角空格等可作文件名。
+      if (!url || /^[\t\n\f\r ]+$/.test(url)) return error();
       var img = new Image();
       img.src = url;
       if (img.complete) {
