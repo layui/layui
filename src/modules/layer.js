@@ -1928,7 +1928,6 @@
           })();
 
     var success = options.success;
-    delete options.success;
 
     return layer.open(
       $.extend(
@@ -1938,11 +1937,6 @@
           content: content,
           skin: 'layui-layer-prompt' + skin('prompt'),
           maxWidth: win.width(),
-          success: function (layero) {
-            prompt = layero.find('.layui-layer-input');
-            prompt.val(options.value || '').focus();
-            typeof success === 'function' && success(layero);
-          },
           resize: false,
           yes: function (index) {
             var value = prompt.val();
@@ -1959,7 +1953,14 @@
             }
           }
         },
-        options
+        options,
+        {
+          success: function (layero, index, that) {
+            prompt = layero.find('.layui-layer-input');
+            prompt.val(options.value || '').focus();
+            typeof success === 'function' && success(layero, index, that);
+          }
+        }
       )
     );
   };
@@ -1971,8 +1972,6 @@
     var tab = options.tab || {};
     var THIS = 'layui-this';
     var success = options.success;
-
-    delete options.success;
 
     return layer.open(
       $.extend(
@@ -2014,8 +2013,11 @@
               }
               return str;
             })() +
-            '</ul>',
-          success: function (layero) {
+            '</ul>'
+        },
+        options,
+        {
+          success: function (layero, layerIndex, that) {
             var btn = layero.find('.layui-layer-title').children();
             var main = layero.find('.layui-layer-tabmain').children();
             btn.on('mousedown', function (e) {
@@ -2026,10 +2028,9 @@
               main.eq(index).show().siblings().hide();
               typeof options.change === 'function' && options.change(index);
             });
-            typeof success === 'function' && success(layero);
+            typeof success === 'function' && success(layero, layerIndex, that);
           }
-        },
-        options
+        }
       )
     );
   };
@@ -2061,7 +2062,6 @@
 
     dict.imgIndex = (start | 0) + 1;
     options.img = options.img || 'img';
-    delete options.success;
 
     // 若 options.photos 不是一个对象
     if (!isObject) {
@@ -2430,20 +2430,22 @@
                   return arr.join('');
                 })() +
                 '</div>',
+              end: function () {
+                dict.end = true;
+                $(document).off('keyup', dict.keyup);
+              }
+            },
+            options,
+            {
               success: function (layero, index, that) {
                 dict.main = layero.find('.layer-layer-photos-main');
                 dict.footer = layero.find('.layui-layer-photos-footer');
                 dict.imgElem = dict.main.children('img');
                 dict.event(layero, index, that);
                 options.tab && options.tab(data[start], layero);
-                typeof success === 'function' && success(layero);
-              },
-              end: function () {
-                dict.end = true;
-                $(document).off('keyup', dict.keyup);
+                typeof success === 'function' && success(layero, index, that);
               }
-            },
-            options
+            }
           )
         );
       },
