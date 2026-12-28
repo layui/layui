@@ -805,7 +805,8 @@ layui.define(['table'], function (exports) {
             // 过期响应直接丢弃（自定义 format 时未经过 ajax 回调的校验）
             if (
               trData[LAY_ASYNC_TOKEN] !== asyncToken ||
-              treeTableThat.getNodeDataByIndex(dataIndex) !== trData
+              treeTableThat.getNodeDataByIndex(trData[LAY_DATA_INDEX]) !==
+                trData
             ) {
               return;
             }
@@ -816,13 +817,17 @@ layui.define(['table'], function (exports) {
               trData[LAY_DATA_INDEX]
             );
             expandNode(
-              treeNode,
+              $.extend({}, treeNode, {
+                dataIndex: trData[LAY_DATA_INDEX]
+              }),
               true,
               isToggle ? false : sonSign,
               focus,
               callbackFlag,
               done
             );
+            // 同步表头全选与半选状态
+            treeTableThat.updateCheckStatus();
           };
 
           var format = asyncSetting.format; // 自定义数据返回方法
