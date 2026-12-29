@@ -4,6 +4,10 @@
  * MIT Licensed
  */
 
+// 用于源码调试，构建时会裁剪掉
+// eslint-disable-next-line no-redeclare
+var __LAYUI_CSP__ = typeof __CSP_BUILD__ !== 'undefined' && __CSP_BUILD__;
+
 (function (window) {
   'use strict';
 
@@ -28,7 +32,7 @@
 
   // constructor
   var Class = function () {
-    this.v = '2.14.0-beta.1'; // 版本号
+    this.v = '2.14.0'; // 版本号
   };
 
   // 识别预先可能定义的指定全局对象
@@ -1146,6 +1150,3 @@
   // export layui
   window.layui = new Class();
 })(window);
-// 用于源码调试，构建时会裁剪掉
-// eslint-disable-next-line no-redeclare
-var __LAYUI_CSP__;

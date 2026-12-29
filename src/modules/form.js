@@ -1703,7 +1703,29 @@ layui.define(['lay', 'i18n', 'layer', 'util'], function (exports) {
             }
 
             setTimeout(function () {
-              (isForm2Elem ? othis.next().find('input') : item).focus();
+              var focusElem = othis;
+              if (isForm2Elem && !othis.closest('[lay-ignore]').length) {
+                focusElem = othis.next(
+                  '.layui-form-select, .layui-form-checkbox, .layui-form-switch, .layui-form-radio'
+                );
+                if (item.tagName.toLowerCase() === 'select') {
+                  focusElem = focusElem.find('input').eq(0);
+                }
+                if (!focusElem[0]) focusElem = othis;
+              }
+
+              var node = focusElem[0];
+              var doc = node.ownerDocument;
+              var alreadyFocused = doc.activeElement === node;
+              if (!alreadyFocused) node.focus();
+
+              // 无法聚焦或已聚焦的元素仍需滚动定位
+              if (alreadyFocused || doc.activeElement !== node) {
+                node.scrollIntoView({
+                  block: 'nearest',
+                  inline: 'nearest'
+                });
+              }
             }, 7);
 
             othis.addClass(DANGER);

@@ -24,8 +24,7 @@ layui.define(
         height: 360,
         data: [], // 数据源
         value: [], // 选中的数据
-        showSearch: false, // 是否开启搜索
-        id: '' // 唯一索引，默认自增 index
+        showSearch: false // 是否开启搜索
       },
 
       CONST: {
@@ -249,7 +248,6 @@ layui.define(
         });
 
         that.renderData(); // 渲染数据
-        that.events(); // 事件
       },
 
       // 扩展实例方法
@@ -402,8 +400,7 @@ layui.define(
         .eq(1)
         .find('.' + CONST.ELEM_DATA + ' input[type="checkbox"]')
         .each(function () {
-          var isHide = $(this).data('hide');
-          isHide || arr.push(this.value);
+          arr.push(this.value);
         });
       options.value = arr;
 

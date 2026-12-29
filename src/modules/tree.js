@@ -755,8 +755,8 @@ layui.define(['i18n', 'component', 'form', 'util'], function (exports) {
             name: item[customName.title] || ''
           });
           layer.confirm(i18nText, function (index) {
-            options.operate && options.operate(returnObj); // 节点删除的回调
             returnObj.status = 'remove'; // 标注节点删除
+            options.operate && options.operate(returnObj); // 节点删除的回调
 
             layer.close(index);
 
@@ -990,7 +990,9 @@ layui.define(['i18n', 'component', 'form', 'util'], function (exports) {
           var parent = $(this).parent('.' + CONST.ELEM_SET);
           parent.removeClass('layui-tree-searchShow ' + CONST.CLASS_HIDE);
         });
-      if ($('.layui-tree-emptyText')[0]) $('.layui-tree-emptyText').remove();
+      if (that.elem.find('.layui-tree-emptyText')[0]) {
+        that.elem.find('.layui-tree-emptyText').remove();
+      }
     });
   };
 

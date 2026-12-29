@@ -1817,6 +1817,12 @@ a cite {
   font-size: 14px;
   overflow: hidden;
 }
+.layui-colla-title:not(:has(.layui-colla-icon)) {
+  padding-left: 15px;
+}
+a.layui-colla-title:not(:has(.layui-colla-icon)) {
+  background-color: transparent;
+}
 .layui-colla-content {
   display: none;
   padding: 10px 15px;

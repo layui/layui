@@ -383,7 +383,8 @@
      */
     var createCompiler = (that.createCompiler = function (template, builder) {
       builder = builder || createBuilder(template);
-      if (__LAYUI_CSP__) {
+      var isCSP = typeof __LAYUI_CSP__ !== 'undefined' && __LAYUI_CSP__;
+      if (isCSP) {
         throw new Error(
           'CSP build does not support laytpl JavaScript template compilation'
         );
