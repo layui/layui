@@ -2325,7 +2325,8 @@
               desc:
                 'photos 数据来自接口 JSON 或页面图片属性，' +
                 '<code>alt</code> / <code>pid</code> / <code>src</code> 写入元素属性与底部栏时需转义；' +
-                '"查看原图" 链接仅允许安全协议（data: 相册不再渲染该链接）。',
+                '"查看原图" 链接仅允许安全协议（data: 相册不再渲染该链接）。' +
+                'iframe 层 <code>content</code> 地址与滚动模式写入 iframe 属性时亦需转义。',
               cases: [
                 {
                   id: 'alt-text-injection',
@@ -2749,6 +2750,56 @@
                           null
                         ),
                         assert.none(wrapper, '.layui-layer-content img')
+                      ]);
+                    } finally {
+                      layer.close(index);
+                      if (wrapper) wrapper.remove();
+                      var shade = document.getElementById(
+                        'layui-layer-shade' + index
+                      );
+                      if (shade) shade.remove();
+                    }
+                    return results;
+                  }
+                },
+                {
+                  id: 'iframe-lay-src-attr-escape',
+                  title:
+                    'iframe 层 content URL 与滚动参数无法逃逸属性注入脚本事件',
+                  anchors: ['layer.js#creat', 'lay.escape'],
+                  fixture: '<div></div>',
+                  run: function () {
+                    var url =
+                      '/view-intent.html?u=" onload="window.__layuiXssFired.push(917)" data-z="';
+                    var scrollVal =
+                      'auto" onerror="window.__layuiXssFired.push(918)';
+                    var index = layer.open({
+                      type: 2,
+                      title: 'sec-iframe-xss',
+                      isOutAnim: false,
+                      content: [url, scrollVal]
+                    });
+                    var wrapper = document.getElementById(
+                      'layui-layer' + index
+                    );
+                    var results;
+                    try {
+                      var iframe = wrapper && wrapper.querySelector('iframe');
+                      results = judge([
+                        assert.truthy(
+                          !!wrapper && !!iframe,
+                          'iframe 浮层已挂载'
+                        ),
+                        assert.attr(wrapper, 'iframe', 'onload', null),
+                        assert.attr(wrapper, 'iframe', 'onerror', null),
+                        assert.attr(wrapper, 'iframe', 'data-z', null),
+                        assert.count(wrapper, 'img, script', 0),
+                        assert.attr(wrapper, 'iframe', 'scrolling', scrollVal),
+                        assert.truthy(
+                          iframe && iframe.getAttribute('src') === url,
+                          'src 属性保留原输入 URL 字符串：' +
+                            (iframe && iframe.getAttribute('src'))
+                        )
                       ]);
                     } finally {
                       layer.close(index);
