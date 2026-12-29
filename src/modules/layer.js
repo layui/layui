@@ -991,19 +991,13 @@
       'background-color': config.tips[1],
       'padding-right': config.closeBtn ? '30px' : ''
     });
-    var scrollLeft = config.fixed ? 0 : win.scrollLeft();
-    var scrollTop = config.fixed ? 0 : win.scrollTop();
     layero.css({
-      left: ready.roundByDPR(
-        goal.tipLeft - (config.fixed ? win.scrollLeft() : 0),
-        scrollLeft,
-        scrollLeft + win.width() - layArea[0]
-      ),
-      top: ready.roundByDPR(
-        goal.tipTop - (config.fixed ? win.scrollTop() : 0),
-        scrollTop,
-        scrollTop + win.height() - layArea[1]
-      )
+      left: config.fixed
+        ? ready.roundByDPR(goal.tipLeft - win.scrollLeft())
+        : goal.tipLeft,
+      top: config.fixed
+        ? ready.roundByDPR(goal.tipTop - win.scrollTop())
+        : goal.tipTop
     });
   };
 
@@ -1381,31 +1375,20 @@
     return deferred.promise();
   };
 
-  // 自动坐标对齐设备像素，避免动画后悬停重绘偏移（#1471）
-  ready.roundByDPR = function (value, min, max) {
+  // fixed 自动坐标对齐设备像素，避免动画后悬停重绘偏移（#1471）
+  ready.roundByDPR = function (value) {
     var pixelRatio = window.devicePixelRatio || 1;
-    var rounded = Math.round(value * pixelRatio) / pixelRatio;
-    if (min === undefined || max === undefined) return rounded;
-
-    var minValue = Math.ceil(min * pixelRatio) / pixelRatio;
-    var maxValue = Math.floor(max * pixelRatio) / pixelRatio;
-    // 范围外或没有可用设备像素时保留原坐标
-    if (value < min || value > max || minValue > maxValue) return value;
-
-    return Math.max(minValue, Math.min(rounded, maxValue));
+    return Math.round(value * pixelRatio) / pixelRatio;
   };
 
   ready.updatePosition = function (layero, config) {
     var area = [layero.outerWidth(), layero.outerHeight()];
-    var maxTop = win.height() - area[1];
     var coords = {
-      offsetTop: maxTop / 2,
+      offsetTop: (win.height() - area[1]) / 2,
       offsetLeft: (win.width() - area[0]) / 2
     };
     var autoTop = true;
     var autoLeft = true;
-    var scrollTop = config.fixed ? 0 : win.scrollTop();
-    var scrollLeft = config.fixed ? 0 : win.scrollLeft();
 
     if (typeof config.offset === 'object') {
       coords.offsetTop = config.offset[0];
@@ -1454,34 +1437,23 @@
       coords.offsetLeft = /%$/.test(coords.offsetLeft)
         ? (win.width() * parseFloat(coords.offsetLeft)) / 100
         : parseFloat(coords.offsetLeft);
-      coords.offsetTop += scrollTop;
-      coords.offsetLeft += scrollLeft;
+      coords.offsetTop += win.scrollTop();
+      coords.offsetLeft += win.scrollLeft();
     }
 
     // 最小化窗口时的自适应
     if (layero.data('maxminStatus') === 'min') {
-      maxTop = win.height() - (layero.find(doms[1]).outerHeight() || 0);
-      coords.offsetTop = maxTop;
-      scrollTop = 0;
-      autoTop = true;
+      coords.offsetTop =
+        win.height() - (layero.find(doms[1]).outerHeight() || 0);
       coords.offsetLeft = layero.css('left');
-      autoLeft = false;
-    }
-
-    // 只对齐自动计算的轴，显式坐标保持原行为
-    if (autoTop) {
-      coords.offsetTop = ready.roundByDPR(
-        coords.offsetTop,
-        scrollTop,
-        scrollTop + maxTop
-      );
-    }
-    if (autoLeft) {
-      coords.offsetLeft = ready.roundByDPR(
-        coords.offsetLeft,
-        scrollLeft,
-        scrollLeft + win.width() - area[0]
-      );
+    } else if (config.fixed) {
+      // 只对齐 fixed 定位的自动轴，显式坐标保持原行为
+      if (autoTop) {
+        coords.offsetTop = ready.roundByDPR(coords.offsetTop);
+      }
+      if (autoLeft) {
+        coords.offsetLeft = ready.roundByDPR(coords.offsetLeft);
+      }
     }
     layero.css({
       top: coords.offsetTop,
