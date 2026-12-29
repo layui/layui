@@ -225,7 +225,9 @@ layui.define(['i18n', 'jquery', 'laytpl', 'lay', 'util'], function (exports) {
             title =
               typeof templet === 'function'
                 ? templet(item)
-                : laytpl(templet).render(item);
+                : __LAYUI_CSP__
+                  ? templet
+                  : laytpl(templet).render(item);
           }
           return title;
         })(util.escape(item[customName.title]));
