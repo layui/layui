@@ -88,6 +88,7 @@ layui.define(['table'], function (exports) {
   var LAY_EXPAND = 'LAY_EXPAND';
   var LAY_HAS_EXPANDED = 'LAY_HAS_EXPANDED';
   var LAY_ASYNC_STATUS = 'LAY_ASYNC_STATUS';
+  var LAY_ASYNC_TOKEN = 'LAY_ASYNC_TOKEN';
   var LAY_CASCADE = ['all', 'parent', 'children', 'none'];
   var HTML_TAG_RE = /<[^>]+?>/;
   var ICON_PROPS = [
@@ -248,8 +249,8 @@ layui.define(['table'], function (exports) {
         if (layTableAllChooseElem.length) {
           var checkStatus = treeTable.checkStatus(id);
           layTableAllChooseElem.prop({
-            checked: checkStatus.isAll && checkStatus.data.length,
-            indeterminate: !checkStatus.isAll && checkStatus.data.length
+            checked: checkStatus.isAll,
+            indeterminate: checkStatus.isIndeterminate
           });
         }
         if (
@@ -792,12 +793,23 @@ layui.define(['table'], function (exports) {
           (!trData[LAY_ASYNC_STATUS] || trData[LAY_ASYNC_STATUS] === 'error')
         ) {
           trData[LAY_ASYNC_STATUS] = 'loading';
+          // 请求序号
+          var asyncToken = (trData[LAY_ASYNC_TOKEN] =
+            (trData[LAY_ASYNC_TOKEN] || 0) + 1);
           flexIconElem.html(
             '<i class="layui-icon layui-icon-loading layui-anim layui-anim-loop layui-anim-rotate"></i>'
           );
 
           // 异步获取子节点数据成功之后处理方法
           var asyncSuccessFn = function (data) {
+            // 过期响应直接丢弃（自定义 format 时未经过 ajax 回调的校验）
+            if (
+              trData[LAY_ASYNC_TOKEN] !== asyncToken ||
+              treeTableThat.getNodeDataByIndex(trData[LAY_DATA_INDEX]) !==
+                trData
+            ) {
+              return;
+            }
             trData[LAY_ASYNC_STATUS] = 'success';
             trData[customName.children] = data;
             treeTableThat.initData(
@@ -805,13 +817,17 @@ layui.define(['table'], function (exports) {
               trData[LAY_DATA_INDEX]
             );
             expandNode(
-              treeNode,
+              $.extend({}, treeNode, {
+                dataIndex: trData[LAY_DATA_INDEX]
+              }),
               true,
               isToggle ? false : sonSign,
               focus,
               callbackFlag,
               done
             );
+            // 同步表头全选与半选状态
+            treeTableThat.updateCheckStatus();
           };
 
           var format = asyncSetting.format; // 自定义数据返回方法
@@ -856,6 +872,8 @@ layui.define(['table'], function (exports) {
             jsonpCallback: asyncJsonpCallback,
             headers: asyncHeaders || {},
             success: function (res) {
+              // 过期响应直接丢弃（如节点被快速重复展开时，先前的请求延迟到达）
+              if (trData[LAY_ASYNC_TOKEN] !== asyncToken) return;
               // 若有数据解析的回调，则获得其返回的数据
               if (typeof asyncParseData === 'function') {
                 res = asyncParseData.call(options, res) || res;
@@ -864,7 +882,6 @@ layui.define(['table'], function (exports) {
               if (res[asyncResponse.statusName] != asyncResponse.statusCode) {
                 trData[LAY_ASYNC_STATUS] = 'error';
                 trData[LAY_EXPAND] = false;
-                // 异常处理 todo
                 flexIconElem.html(
                   '<i class="layui-icon layui-icon-refresh"></i>'
                 );
@@ -875,9 +892,14 @@ layui.define(['table'], function (exports) {
               }
             },
             error: function (e, msg) {
+              // 过期响应直接丢弃
+              if (trData[LAY_ASYNC_TOKEN] !== asyncToken) return;
               trData[LAY_ASYNC_STATUS] = 'error';
               trData[LAY_EXPAND] = false;
-              // 异常处理 todo
+              // 恢复展开图标，避免折叠图标停留在加载状态
+              flexIconElem.html(
+                '<i class="layui-icon layui-icon-refresh"></i>'
+              );
               typeof options.error === 'function' && options.error(e, msg);
             }
           };
@@ -2023,6 +2045,8 @@ layui.define(['table'], function (exports) {
       // 去掉父节点的已经展开过的状态，重新执行一次展开的方法
       parentNode[LAY_HAS_EXPANDED] = false;
       parentNode[LAY_ASYNC_STATUS] = 'local'; // 转为本地数据，应该规定异步加载子节点的时候addNodes的规则
+      // 使加载中的异步响应失效，避免覆盖新增的本地子节点
+      parentNode[LAY_ASYNC_TOKEN] = (parentNode[LAY_ASYNC_TOKEN] || 0) + 1;
       expandNode(
         {
           trElem: tableViewElem.find('tr[lay-data-index="' + parentIndex + '"]')
@@ -2060,7 +2084,6 @@ layui.define(['table'], function (exports) {
     var that = getThisTable(id);
     if (!that) return;
     var options = that.getOptions();
-    var treeOptions = options.tree;
     var checkName = table.config.checkName;
 
     // 需要区分单双选
@@ -2069,22 +2092,29 @@ layui.define(['table'], function (exports) {
       return value[checkName] || (includeHalfCheck && value[LAY_CHECKBOX_HALF]);
     });
 
-    var isAll = true;
-    layui.each(
-      treeOptions.data.cascade === 'all'
-        ? table.cache[id]
-        : treeTable.getData(id, true),
-      function (i1, item1) {
-        if (!item1[checkName]) {
-          isAll = false;
-          return true;
-        }
+    // 计算全选与半选状态时排除禁用行，需包含禁用父节点的可选后代
+    var checkAllData = tableData.filter(function (item) {
+      return !item[options.disabledName];
+    });
+    var isAll = checkAllData.length > 0;
+    var isIndeterminate = false;
+    layui.each(checkAllData, function (i1, item1) {
+      if (item1[checkName] || item1[LAY_CHECKBOX_HALF]) {
+        isIndeterminate = true;
       }
-    );
+      if (!item1[checkName]) {
+        isAll = false;
+      }
+      if (isIndeterminate && !isAll) {
+        return true;
+      }
+    });
+    isIndeterminate = isIndeterminate && !isAll;
 
     return {
       data: checkedData,
-      isAll: isAll
+      isAll: isAll,
+      isIndeterminate: isIndeterminate
     };
   };
 
@@ -2248,41 +2278,15 @@ layui.define(['table'], function (exports) {
     }
 
     // 更新全选的状态
-    var isAll = true;
-    var isIndeterminate = false;
-    var data =
-      treeOptions.data.cascade === 'all'
-        ? table.cache[tableId]
-        : treeTable.getData(tableId, true);
-    data = data.filter(function (item) {
-      return !item[options.disabledName];
-    });
-
-    if (data.length > 0) {
-      layui.each(data, function (i1, item1) {
-        if (item1[checkName] || item1[LAY_CHECKBOX_HALF]) {
-          isIndeterminate = true;
-        }
-        if (!item1[checkName]) {
-          isAll = false;
-        }
-        if (isIndeterminate && !isAll) {
-          return true;
-        }
-      });
-    } else {
-      isAll = false;
-    }
-
-    isIndeterminate = isIndeterminate && !isAll;
+    var checkStatus = treeTable.checkStatus(tableId);
     tableView
       .find('input[name="layTableCheckbox"][lay-filter="layTableAllChoose"]')
       .prop({
-        checked: isAll,
-        indeterminate: isIndeterminate
+        checked: checkStatus.isAll,
+        indeterminate: checkStatus.isIndeterminate
       });
 
-    return isAll;
+    return checkStatus.isAll;
   };
 
   // 更新父节点的选中状态
