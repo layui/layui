@@ -14,7 +14,7 @@ toc: true
 ---
 
 <h2 id="v2.14.0" lay-pid="2.10+" class="ws-anchor">
-  v2.14.0-beta.2
+  v2.14.0
   <span class="layui-badge-rim">2026-12-29</span>
 </h2>
 
@@ -26,11 +26,10 @@ toc: true
 - 修复 collapse 无内容项错误显示折叠图标的问题 #3179 @longint2
 - 修复 `lay.extend` 合并 `__proto__` 字段而导致原型污染的问题 #3181 @coredwriter
 - 修复 layer 的一些边缘缺陷并加固 XSS 防护 #3181 @coredwriter
-- 增强 layer 的 prompt、tab,photos 方法的 success 回调，新增传入索引和实例参数 #3192 @tanecoli
 - 修复 `layui.img` 缓存命中时对加载失败图片或空 `src` 误触发成功回调的问题 #3184 @coredwriter
 - 修复 `layui.data` 对「非对象类型数据」写入值时报错的问题 #3184 @coredwriter
 - 修复 `util.openWin` 在弹窗被拦截时写入内容抛错的问题 #3184 @coredwriter
-- 修复 transfer,tree,treeTable 组件交互与异步加载异常 #3193 @coredwriter
+- 修复 transfer tree treeTable 组件交互与异步加载异常 #3193 @coredwriter
   - 修复 transfer 默认的 `id` 空字符配置导致无法通过方法匹配实例的问题
   - 修复 transfer 搜索隐藏项在 `setValue` 同步时被排除导致 `value` 丢失的问题
   - 修复 transfer 渲染时内部重复调用 `events` 方法的问题
@@ -40,9 +39,9 @@ toc: true
   - 修复 treeTable 异步请求失败后折叠图标停留在加载状态的问题
   - 修复 treeTable `checkStatus` 计算 `isAll` 未排除禁用行的问题
 - 重构 table 纯文本提取方式，采用新增的 `lay.parseHtmlText` 方法实现 #3181 @coredwriter
-- 增强 switch 标题与 upload 文件名 XSS 防护 #3188 @coredwriter
+- 增强 switch 标题与 upload 手动上传模式下文件名渲染的 XSS 防护 #3188 @coredwriter
 
-### 下载： [layui-v2.14.0-beta.2.zip](#download)
+### 下载： [layui-v2.14.0.zip](#download)
 
 <div id="v20261218-note" style="color: #777;">
 <style>
@@ -476,44 +475,114 @@ toc: true
 
 ### 下载： [layui-v2.10.0.zip](#download)
 
+<style>
+  .ws-folding #WS-text > ul > li > ul {
+    display: none;
+  }
+  #WS-text li.ws-log-collapse > .layui-collapse {
+    margin: 5px 0;
+  }
+  #WS-text li.ws-log-collapse .layui-colla-title {
+    box-sizing: border-box;
+    height: 38px;
+    line-height: 38px;
+    padding: 0 15px 0 32px;
+  }
+  #WS-text li.ws-log-collapse .layui-colla-icon {
+    left: 12px;
+  }
+  #WS-text li.ws-log-collapse .layui-colla-title p {
+    margin: 0;
+  }
+</style>
+
 <script>
 (function() {
-  // 解析更新日志关联链接
-  var elem = document.querySelectorAll('#WS-text li, #WS-text p');
-  var types = [
-    { rule: /(#)Gitee-(\S+)/g, href: 'https://gitee.com/layui/layui/issues/'},
-    { rule: /(#)(\d+)/g, href: 'https://github.com/layui/layui/pull/' },
-    { rule: /\[()([\d\w]+)\]/g, href: 'https://github.com/layui/layui/commit/' },
-    { rule: /(@)(\S+)/g, href: 'https://github.com/' }
-  ];
-  elem.forEach(function (item) {
-    item.childNodes.forEach(function (node) {
-      if (node.nodeType === 3) {
-        var nodeValue = node.nodeValue;
-        var i = 0;
-        var sNode = document.createElement('span');
-        for (; i < types.length; i++) {
-          if (types[i].rule.test(nodeValue)) {
-            nodeValue = nodeValue.replace(types[i].rule, function(s, s1, s2) {
-              return '<a href="'+ types[i].href + s2 +'" target="_blank">'+ s1 + s2 +'</a>';
-            });
-            node.matched = true;
+  document.documentElement.classList.add('ws-folding');
+
+  document.addEventListener('DOMContentLoaded', function() {
+    var root = document.getElementById('WS-text');
+    if (!root) {
+      document.documentElement.classList.remove('ws-folding');
+      return;
+    }
+
+    var box = document.createElement('div'),
+      selector = Array.from(root.querySelectorAll(':scope > ul > li > ul'));
+    var collapsedAny = false;
+
+    // 各版本含子列表的普通条目渲染为折叠面板；
+    // 带 #### 分类标题的子列表保持展开
+    selector.forEach(function(sub) {
+      var li = sub.parentNode;
+      if (li.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6')) {
+        return;
+      }
+      box.innerHTML =
+        '<div class="layui-collapse"><div class="layui-colla-item">' +
+        '<div class="layui-colla-title"></div>' +
+        '<div class="layui-colla-content"></div></div></div>';
+      var collapse = box.firstChild, item = collapse.firstChild;
+      Array.from(li.childNodes).forEach(function(n) {
+        if (n !== sub) item.firstChild.appendChild(n);
+      });
+      item.lastChild.appendChild(sub);
+      li.classList.add('ws-log-collapse');
+      li.appendChild(collapse);
+      collapsedAny = true;
+    });
+
+    if (collapsedAny && window.layui) {
+      // 显式调用 collapse.render，保证图标与点击事件必定就绪
+      layui.use('collapse', function(collapseModule) {
+        collapseModule.render({ elem: '#WS-text li.ws-log-collapse > .layui-collapse' });
+        document.documentElement.classList.remove('ws-folding');
+      });
+    } else {
+      document.documentElement.classList.remove('ws-folding');
+    }
+
+    root.addEventListener('click', function(e) {
+      if (e.target.closest && e.target.closest('.layui-colla-title a')) e.stopPropagation();
+    }, true);
+
+    // 解析更新日志关联链接
+    var elem = root.querySelectorAll('li, p, .layui-colla-title');
+    var types = [
+      { rule: /(#)Gitee-(\S+)/g, href: 'https://gitee.com/layui/layui/issues/'},
+      { rule: /(#)(\d+)/g, href: 'https://github.com/layui/layui/pull/' },
+      { rule: /\[()([\d\w]+)\]/g, href: 'https://github.com/layui/layui/commit/' },
+      { rule: /(@)(\S+)/g, href: 'https://github.com/' }
+    ];
+    elem.forEach(function (item) {
+      item.childNodes.forEach(function (node) {
+        if (node.nodeType === 3) {
+          var nodeValue = node.nodeValue;
+          var i = 0;
+          var sNode = document.createElement('span');
+          for (; i < types.length; i++) {
+            if (types[i].rule.test(nodeValue)) {
+              nodeValue = nodeValue.replace(types[i].rule, function(s, s1, s2) {
+                return '<a href="'+ types[i].href + s2 +'" target="_blank">'+ s1 + s2 +'</a>';
+              });
+              node.matched = true;
+            }
+          }
+          if (node.matched) {
+            sNode.innerHTML = nodeValue;
+            node.parentNode.insertBefore(sNode, node);
+            node.parentNode.removeChild(node);
           }
         }
-        if (node.matched) {
-          sNode.innerHTML = nodeValue;
-          node.parentNode.insertBefore(sNode, node);
-          node.parentNode.removeChild(node);
-        }
-      }
+      });
     });
-  });
 
-  // 解析发行版下载链接
-  document.querySelectorAll('a[href="#download"]').forEach(function(item) {
-    var filename = item.innerText.replace(/^\s+|\s+$/g, '');
-    item.href = 'https://layui.github.io/releases/'+ filename;
-    item.download = '';
+    // 解析发行版下载链接
+    document.querySelectorAll('a[href="#download"]').forEach(function(item) {
+      var filename = item.innerText.replace(/^\s+|\s+$/g, '');
+      item.href = 'https://layui.github.io/releases/'+ filename;
+      item.download = '';
+    });
   });
 })();
 </script>
