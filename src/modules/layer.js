@@ -1393,8 +1393,10 @@
     if (typeof config.offset === 'object') {
       coords.offsetTop = config.offset[0];
       autoTop = false;
-      coords.offsetLeft = config.offset[1] || coords.offsetLeft;
-      autoLeft = !config.offset[1];
+      var offsetLeft = config.offset[1];
+      autoLeft =
+        offsetLeft === undefined || offsetLeft === null || offsetLeft === '';
+      coords.offsetLeft = autoLeft ? coords.offsetLeft : offsetLeft;
     } else if (config.offset !== 'auto') {
       if (config.offset === 't') {
         // 上
