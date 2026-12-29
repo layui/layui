@@ -705,7 +705,7 @@
           : [config.content || '', 'auto'];
         config.content =
           '<iframe scrolling="' +
-          (config.content[1] || 'auto') +
+          lay.escape(config.content[1] || 'auto') +
           '" allowtransparency="true" id="' +
           doms[4] +
           '' +
@@ -715,7 +715,7 @@
           '' +
           times +
           '" class="layui-layer-load" frameborder="0" lay-src="' +
-          config.content[0] +
+          lay.escape(config.content[0]) +
           '"></iframe>';
         break;
       case 3:
