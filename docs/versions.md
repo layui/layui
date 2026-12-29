@@ -14,19 +14,35 @@ toc: true
 ---
 
 <h2 id="v2.14.0" lay-pid="2.10+" class="ws-anchor">
-  v2.14.0-beta.1
-  <span class="layui-badge-rim">2026-12-18</span>
+  v2.14.0-beta.2
+  <span class="layui-badge-rim">2026-12-29</span>
 </h2>
 
-- 新增 CSP 构建版本，以支持在严格 CSP 页面中使用 Layui #3069 @Sight-wcg
-- 修复 table tree transfer photos progress 潜在的 XSS 问题 #3166 #3171 @sentsim @coredwriter
+- 新增 CSP 构建版本，以支持在严格 CSP 页面中使用 Layui #3069 #3190 @Sight-wcg
 - 修复 laydate 跨夏令时（DST）的日期计算错误 #3155 @LuckShr
+- 修复 table tree transfer photos progress 潜在的 XSS 问题 #3166 #3171 @sentsim @coredwriter
 - 修复 `form.val()` 取值时触发表单渲染的问题 #3175 @coredwriter
+- 修复 form 校验失败时的滚动定位问题 #3191 @Sight-wcg
+- 修复 collapse 无内容项错误显示折叠图标的问题 #3179 @longint2
 - 修复 `lay.extend` 合并 `__proto__` 字段而导致原型污染的问题 #3181 @coredwriter
 - 修复 layer 的一些边缘缺陷并加固 XSS 防护 #3181 @coredwriter
+- 增强 layer 的 prompt、tab,photos 方法的 success 回调，新增传入索引和实例参数 #3192 @tanecoli
+- 修复 `layui.img` 缓存命中时对加载失败图片或空 `src` 误触发成功回调的问题 #3184 @coredwriter
+- 修复 `layui.data` 对「非对象类型数据」写入值时报错的问题 #3184 @coredwriter
+- 修复 `util.openWin` 在弹窗被拦截时写入内容抛错的问题 #3184 @coredwriter
+- 修复 transfer,tree,treeTable 组件交互与异步加载异常 #3193 @coredwriter
+  - 修复 transfer 默认的 `id` 空字符配置导致无法通过方法匹配实例的问题
+  - 修复 transfer 搜索隐藏项在 `setValue` 同步时被排除导致 `value` 丢失的问题
+  - 修复 transfer 渲染时内部重复调用 `events` 方法的问题
+  - 修复 tree 搜索还原时全局移除 `.layui-tree-emptyText` 导致其他实例空态提示被误删的问题
+  - 优化 tree 删除确认回调中 `status` 的赋值顺序
+  - 新增 treeTable 异步加载请求序号，丢弃过期响应以避免覆盖后发请求的新数据
+  - 修复 treeTable 异步请求失败后折叠图标停留在加载状态的问题
+  - 修复 treeTable `checkStatus` 计算 `isAll` 未排除禁用行的问题
 - 重构 table 纯文本提取方式，采用新增的 `lay.parseHtmlText` 方法实现 #3181 @coredwriter
+- 增强 switch 标题与 upload 文件名 XSS 防护 #3188 @coredwriter
 
-### 下载： [layui-v2.14.0-beta.1.zip](#download)
+### 下载： [layui-v2.14.0-beta.2.zip](#download)
 
 <div id="v20261218-note" style="color: #777;">
 <style>
@@ -35,7 +51,7 @@ toc: true
   }
 </style>
 
-> *注*：这是 Layui 第一个有 AI 正式参与开发的版本，而 `2.13.9` 也成为最后一个由人类工程师纯手写代码发布的版本。 尽管我们曾幻想着将「古法编程」的纯粹技艺留在这一方之隅，但随着大模型和 Harness 的雷霆发展，这股浪潮正在冲刷着一切，而 Traditional Coding 不仅相形见绌，更在加速从我们的思维和日常工作中退去。那么，对于像 Layui 这样原本就足够传统的 UI 组件库，是否还有存在的意义？坦白而言，相比于 AI 的宏大叙事，这个问题本身可能已不具备意义。当然，或许 Layui 会成为一个完全面向 AI 的名不见经传的 Skill？一串仅仅藏在 Input 中的 Context？抑或是一个 UI 的考古遗迹？ 无论如何，在一段漫长的反复挣扎之后，我们仍试图将它重新适配这个时代，至于「意义」就交给时间来定义吧。
+> *注*：这是 Layui 第一个有 AI 正式参与开发的版本，而 `2.13.9` 也成为最后一个由人类工程师纯手写代码发布的版本。 尽管我们曾幻想着将「古法编程」的纯粹留在这一隅之地，但随着大模型和 Harness 的雷霆发展，这股浪潮正在冲刷着一切，而 Traditional Coding 不仅相形见绌，更在加速从我们的思维和日常工作中退去。那么，对于像 Layui 这样原本就足够传统的 UI 组件库，是否还有存在的意义？坦白而言，相比于 AI 的宏大叙事，这个问题本身可能已不具备意义。当然，或许 Layui 会成为一个完全面向 AI 的名不见经传的 Skill？一串仅仅藏在 Input 中的 Context？抑或是一个 UI 的考古遗迹？ 无论如何，在一段漫长的挣扎之后，我们依旧在试图将它重新适配这个时代，至于「意义」就交给时间来定义吧。
 
 </div>
 

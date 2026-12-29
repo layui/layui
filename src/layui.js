@@ -32,7 +32,7 @@ var __LAYUI_CSP__ = typeof __CSP_BUILD__ !== 'undefined' && __CSP_BUILD__;
 
   // constructor
   var Class = function () {
-    this.v = '2.14.0-beta.1'; // 版本号
+    this.v = '2.14.0-beta.2'; // 版本号
   };
 
   // 识别预先可能定义的指定全局对象
