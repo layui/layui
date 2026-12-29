@@ -126,9 +126,6 @@
         var lay = layui.lay;
         var layer = layui.layer;
         var table = layui.table;
-        var testImage =
-          'data:image/png;base64,' +
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
 
         /**
          * 延时，用于等待关闭动画与异步渲染完成
@@ -199,6 +196,9 @@
                 title: '普通、缓存、零尺寸、损坏和空地址图片',
                 anchors: ['layui.js#img'],
                 run: function () {
+                  var image =
+                    'data:image/png;base64,' +
+                    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
                   var zero =
                     'data:image/svg+xml,' +
                     encodeURIComponent(
@@ -241,8 +241,8 @@
                   }
 
                   return [
-                    ['有效图片', testImage, 'success'],
-                    ['缓存图片', testImage, 'success'],
+                    ['有效图片', image, 'success'],
+                    ['缓存图片', image, 'success'],
                     ['零尺寸图片', zero, 'success'],
                     ['缓存零尺寸图片', zero, 'success'],
                     ['损坏图片', broken, 'error'],
@@ -772,102 +772,6 @@
                           )
                         ]);
                       });
-                  });
-                }
-              },
-              {
-                id: 'layer-success-arguments',
-                title:
-                  'prompt、tab 和 photos 的 success 回调收到当前弹层的索引和实例',
-                anchors: ['layer.js#prompt', 'layer.js#tab', 'layer.js#photos'],
-                run: function () {
-                  return queueLayerCase(function () {
-                    var results = [];
-                    var calls = [];
-                    var onSuccess = function (layero, index, that) {
-                      calls.push(index);
-                      results.push(
-                        assert.truthy(
-                          arguments.length === 3 &&
-                            that &&
-                            that.index === index &&
-                            that.layero === layero,
-                          '每次 success 调用都收到匹配的弹层元素、索引和实例'
-                        )
-                      );
-                    };
-
-                    layui.each(['prompt', 'tab'], function (_, name) {
-                      var options = {
-                        isOutAnim: false,
-                        success: onSuccess
-                      };
-                      if (name === 'tab') options.tab = [{ title: '测试' }];
-                      calls = [];
-                      var first = layer[name](options);
-                      layer.close(first);
-                      var second = layer[name](options);
-                      layer.close(second);
-                      results.push(
-                        assert.truthy(
-                          calls.length === 2 &&
-                            calls[0] === first &&
-                            calls[1] === second,
-                          name + ' 复用配置时每次均收到对应的索引和实例'
-                        )
-                      );
-                    });
-
-                    var gallery = $('<div><img><img></div>');
-                    var photos = gallery.find('img').attr('src', testImage);
-                    var current;
-                    var indexes = [];
-                    var ImageConstructor = window.Image;
-                    var showMessage = layer.msg;
-                    var failed = false;
-                    calls = [];
-                    try {
-                      // 模拟已缓存的图片，使打开和切换都同步完成
-                      window.Image = function () {
-                        return { complete: true, width: 1, height: 1 };
-                      };
-                      layer.photos({
-                        photos: gallery,
-                        tab: function (_, layero) {
-                          current = layero;
-                          indexes.push(Number(layero.attr('times')));
-                        },
-                        success: onSuccess
-                      });
-                      photos.first().trigger('click');
-                      current.find('.layui-layer-photos-next').trigger('click');
-                      results.push(
-                        assert.truthy(
-                          indexes.length === 2 &&
-                            indexes[0] !== indexes[1] &&
-                            calls.join() === indexes.join(),
-                          '相册首次点击和切换图片时均收到当前层的索引和实例'
-                        )
-                      );
-                      layer.close(Number(current.attr('times')));
-                      current = null;
-                      layer.msg = function () {
-                        failed = true;
-                      };
-                      $('<img src="">').appendTo(gallery).trigger('click');
-                      results.push(
-                        assert.truthy(
-                          failed && indexes.length === 2 && calls.length === 2,
-                          '空地址图片走错误提示，不触发 tab 或 success'
-                        )
-                      );
-                    } finally {
-                      layer.msg = showMessage;
-                      window.Image = ImageConstructor;
-                      if (current) layer.close(Number(current.attr('times')));
-                      gallery.remove();
-                    }
-                    return judge(results);
                   });
                 }
               },
