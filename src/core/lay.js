@@ -1702,7 +1702,13 @@ lay.flatToTree = function (data, options) {
         !lay.hasOwn(parentNode, options.childrenKey) ||
         !Array.isArray(parentNode[options.childrenKey])
       ) {
-        parentNode[options.childrenKey] = [];
+        // 定义自有字段，避免 __proto__ 触发继承的原型设置器
+        Object.defineProperty(parentNode, options.childrenKey, {
+          value: [],
+          configurable: true,
+          enumerable: true,
+          writable: true,
+        });
       }
 
       parentNode[options.childrenKey].push(currNode);

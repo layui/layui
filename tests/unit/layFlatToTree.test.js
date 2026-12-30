@@ -68,7 +68,7 @@ describe('lay.flatToTree', () => {
     expect(lay.flatToTree([])).toEqual([]);
   });
 
-  test.each(['toString', 'constructor', 'hasOwnProperty'])(
+  test.each(['toString', 'constructor', 'hasOwnProperty', '__proto__'])(
     'ignores inherited children fields named %s',
     (childrenKey) => {
       const data = [
@@ -92,6 +92,50 @@ describe('lay.flatToTree', () => {
       expect(Object.hasOwn(result[0], childrenKey)).toBe(true);
       expect(Object.hasOwn(result[0][childrenKey][0], childrenKey)).toBe(false);
       expect(Object.hasOwn(result[1], childrenKey)).toBe(false);
+      expect(data).toEqual(original);
+    },
+  );
+
+  test.each(['children', '__proto__'])(
+    'preserves multiple children in an own %s field without changing prototypes',
+    (childrenKey) => {
+      const data = [
+        { id: 'p', parentId: null },
+        { id: 'a', parentId: 'p' },
+        { id: 'b', parentId: 'p' },
+      ];
+      const original = JSON.parse(JSON.stringify(data));
+      const prototype = Object.getPrototypeOf(
+        lay.flatToTree([{ id: 'probe', parentId: null }])[0],
+      );
+      const expected = [
+        {
+          id: 'p',
+          parentId: null,
+          [childrenKey]: [
+            { id: 'a', parentId: 'p' },
+            { id: 'b', parentId: 'p' },
+          ],
+        },
+      ];
+
+      for (const nodes of [data, [data[1], data[2], data[0]]]) {
+        const result = lay.flatToTree(nodes, {
+          childrenKey, // 子节点数组字段名，默认为 children
+        });
+
+        expect(result).toEqual(expected);
+        expect(Object.hasOwn(result[0], childrenKey)).toBe(true);
+        expect(Object.getPrototypeOf(result[0])).toBe(prototype);
+        expect(
+          Object.getOwnPropertyDescriptor(result[0], childrenKey),
+        ).toMatchObject({
+          configurable: true,
+          enumerable: true,
+          writable: true,
+        });
+        expect(JSON.parse(JSON.stringify(result))).toEqual(expected);
+      }
       expect(data).toEqual(original);
     },
   );
