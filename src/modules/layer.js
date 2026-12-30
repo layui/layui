@@ -1962,7 +1962,6 @@
         },
         options,
         {
-          // 内部处理优先于 options.success，初始化输入框后再调用用户提供的回调。
           success: function (layero, index, that) {
             prompt = layero.find('.layui-layer-input');
             prompt.val(options.value || '').focus();
@@ -2029,7 +2028,6 @@
         },
         options,
         {
-          // 内部处理优先于 options.success，绑定切换事件后再调用用户提供的回调。
           success: function (layero, layerIndex, that) {
             var btn = layero.find('.layui-layer-title').children();
             var main = layero.find('.layui-layer-tabmain').children();
@@ -2456,13 +2454,11 @@
             },
             options,
             {
-              // 内部处理优先于 options.end，先解绑键盘事件，再调用用户提供的回调。
               end: function () {
                 dict.end = true;
                 $(document).off('keyup', dict.keyup);
                 typeof end === 'function' && end.apply(this, arguments);
               },
-              // 内部处理优先于 options.success，初始化相册并执行 tab 后再调用用户提供的回调。
               success: function (layero, index, that) {
                 // 回调中可能立即切图，此时 layer.open 尚未返回。
                 dict.index = index;
