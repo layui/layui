@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="../../src/css/layui.css" />
   </head>
   <body>
+    <div id="album" hidden></div>
     <p id="result">正在测试…</p>
     <script src="../../src/layui.js"></script>
     <script>
@@ -15,6 +16,37 @@
           'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
         var ended = 0;
         var started = false;
+
+        function testSyncClose() {
+          var album = $('#album');
+          var closed = 0;
+          var opened = 0;
+          $('<img>').attr('src', src).appendTo(album);
+          $('<img>').attr('src', src).appendTo(album);
+          layui.layer.photos({
+            photos: '#album',
+            anim: -1,
+            isOutAnim: false,
+            end: function () {
+              closed++;
+            },
+            success: function (layero, index) {
+              if (++opened > 1) return;
+              // 直接在回调内关闭，不能等 layer.open 返回。
+              layui.layer.close(index);
+              var right = $.Event('keyup', { keyCode: 39 });
+              $(document).trigger(right);
+              var passed =
+                closed === 1 &&
+                !layero[0].parentNode &&
+                !right.isDefaultPrevented();
+              $('#result').text(
+                passed ? '通过' : '失败：在 success 内关闭相册后未正确清理'
+              );
+            }
+          });
+          album.find('img').first().trigger('click');
+        }
 
         layui.layer.photos({
           photos: { data: [{ src: src }, { src: src }] },
@@ -32,9 +64,8 @@
               $(document).trigger($.Event('keyup', { keyCode: 27 }));
               $(document).trigger(right);
               var passed = ended === 1 && !right.isDefaultPrevented();
-              $('#result').text(
-                passed ? '通过' : '失败：end 调用次数异常或相册仍响应方向键'
-              );
+              if (passed) return testSyncClose();
+              $('#result').text('失败：end 调用次数异常或相册仍响应方向键');
             }, 0);
           }
         });

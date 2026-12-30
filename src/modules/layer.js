@@ -1154,6 +1154,18 @@
       layero = that.layero,
       config = that.config;
     that.openLayer();
+
+    // success 中可能立即关闭弹层，需先注册关闭回调
+    config.end && (ready.end[that.index] = config.end);
+    config.beforeEnd &&
+      (ready.beforeEnd[that.index] = $.proxy(
+        config.beforeEnd,
+        config,
+        layero,
+        that.index,
+        that
+      ));
+
     if (config.type == 2) {
       layero.find('iframe').each(function () {
         var iframe = $(this);
@@ -1261,16 +1273,6 @@
         }, 100);
       }
     });
-
-    config.end && (ready.end[that.index] = config.end);
-    config.beforeEnd &&
-      (ready.beforeEnd[that.index] = $.proxy(
-        config.beforeEnd,
-        config,
-        layero,
-        that.index,
-        that
-      ));
   };
 
   // for ie6 恢复 select
