@@ -1675,11 +1675,11 @@ lay.flatToTree = function (data, options) {
     var id = currNode[options.idKey];
     acc[id] = currNode;
     // 给当前节点已有的 childrenKey 初始化为空数组
-    if (options.childrenKey in currNode) {
+    if (lay.hasOwn(currNode, options.childrenKey)) {
       acc[id][options.childrenKey] = [];
     }
     return acc;
-  }, {});
+  }, Object.create(null));
 
   // 组装树
   return data.reduce(function (acc, currNode) {
@@ -1697,9 +1697,18 @@ lay.flatToTree = function (data, options) {
       // 若为子节点，则添加到对应父节点的 childrenKey 中
       var parentNode = map[parentId];
 
-      // 若父节点的 childrenKey 不是数组，则初设一个空数组
-      if (!Array.isArray(parentNode[options.childrenKey])) {
-        parentNode[options.childrenKey] = [];
+      // 若父节点没有自有的 childrenKey 或该字段不是数组，则初设一个空数组
+      if (
+        !lay.hasOwn(parentNode, options.childrenKey) ||
+        !Array.isArray(parentNode[options.childrenKey])
+      ) {
+        // 定义自有字段，避免 __proto__ 触发继承的原型设置器
+        Object.defineProperty(parentNode, options.childrenKey, {
+          value: [],
+          configurable: true,
+          enumerable: true,
+          writable: true,
+        });
       }
 
       parentNode[options.childrenKey].push(currNode);
