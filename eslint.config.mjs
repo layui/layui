@@ -90,6 +90,28 @@ export default defineConfig([
     }
   },
 
+  // Browser 环境 - 测试脚本（运行于浏览器，使用 Promise 等现代 API）
+  {
+    files: ['tests/**/*.js'],
+    plugins: { js },
+    extends: ['js/recommended'],
+    languageOptions: {
+      ecmaVersion: 2018,
+      sourceType: 'script',
+      globals: {
+        ...globals.browser,
+        ...globals.layui,
+        layuiVisualTest: false
+      }
+    },
+    rules: {
+      'no-unused-vars': [
+        'error',
+        { args: 'none', caughtErrors: 'none', vars: 'all' }
+      ]
+    }
+  },
+
   // Node.js 环境 - 构建脚本
   {
     files: ['*.{js,cjs}'],
