@@ -29,6 +29,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             transfer.render({
+              id: 'sec-transfer-attr-inst',
               elem: fx[0],
               width: 200,
               height: 190,
@@ -78,6 +79,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             transfer.render({
+              id: 'sec-transfer-entity-inst',
               elem: fx[0],
               width: 200,
               height: 190,
@@ -110,6 +112,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             transfer.render({
+              id: 'sec-transfer-none-inst',
               elem: fx[0],
               width: 200,
               height: 150,
@@ -138,6 +141,7 @@ layuiVisualTest.register('security', function (ctx) {
             var host = ctx.fixtureOnce();
             try {
               transfer.render({
+                id: 'sec-transfer-i18n-inst',
                 elem: host[0],
                 width: 200,
                 height: 150,
@@ -159,6 +163,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             transfer.render({
+              id: 'sec-transfer-search-inst',
               elem: fx[0],
               width: 200,
               height: 190,

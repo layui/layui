@@ -29,7 +29,7 @@ layuiVisualTest.register('regression', function (h) {
 
             function runLayoutOnce() {
               var wrap = $(
-                '<div class="layui-collapse" lay-filter="frt-col">' +
+                '<div class="layui-collapse" id="frt-collapse-scope" lay-filter="frt-col">' +
                   '<div class="layui-colla-item" id="frt-col-none">' +
                   '<a class="layui-colla-title" href="#none">链接项</a></div>' +
                   '<div class="layui-colla-item layui-show" id="frt-col-has">' +

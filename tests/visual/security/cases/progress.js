@@ -40,7 +40,10 @@ layuiVisualTest.register('security', function (ctx) {
                 )
               )
               .appendTo(fx);
-            progress.render({ elem: wrap[0] });
+            progress.render({
+              id: 'sec-progress-eval-inst',
+              elem: wrap[0]
+            });
           },
           run: function (fx) {
             var root = fx[0];
@@ -74,7 +77,10 @@ layuiVisualTest.register('security', function (ctx) {
                 )
               )
               .appendTo(fx);
-            progress.render({ elem: wrap[0] });
+            progress.render({
+              id: 'sec-progress-sv-inst',
+              elem: wrap[0]
+            });
             progress.setValue('sec-progress-sv', PAYLOAD.evalExpr);
           },
           run: function (fx) {
@@ -116,7 +122,10 @@ layuiVisualTest.register('security', function (ctx) {
                 )
               )
               .appendTo(fx);
-            progress.render({ elem: wrap[0] });
+            progress.render({
+              id: 'sec-progress-text-inst',
+              elem: wrap[0]
+            });
           },
           run: function (fx) {
             // showpercent 文本在渲染后 350ms 的延时器内写入，需异步等待

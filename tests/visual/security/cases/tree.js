@@ -31,6 +31,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             tree.render({
+              id: 'sec-tree-attr-inst',
               elem: fx[0],
               showCheckbox: true,
               data: [
@@ -85,6 +86,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             tree.render({
+              id: 'sec-tree-href-inst',
               elem: fx[0],
               isJump: true,
               data: (function () {
@@ -193,6 +195,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             tree.render({
+              id: 'sec-tree-none-inst',
               elem: fx[0],
               data: [],
               text: { none: PAYLOAD.text }
@@ -221,8 +224,16 @@ layuiVisualTest.register('security', function (ctx) {
             var emptyHost = ctx.fixtureOnce('empty');
             var defaultHost = ctx.fixtureOnce('default');
             try {
-              tree.render({ elem: emptyHost[0], data: [] });
-              tree.render({ elem: defaultHost[0], data: [{ id: 1 }] });
+              tree.render({
+                id: 'sec-tree-i18n-empty-inst',
+                elem: emptyHost[0],
+                data: []
+              });
+              tree.render({
+                id: 'sec-tree-i18n-default-inst',
+                elem: defaultHost[0],
+                data: [{ id: 1 }]
+              });
             } finally {
               messages.tree.noData = originalNone;
               messages.tree.defaultNodeName = originalName;
@@ -247,6 +258,7 @@ layuiVisualTest.register('security', function (ctx) {
           setup: function (fx, ctx) {
             ctx.lastOperate = null;
             tree.render({
+              id: 'sec-tree-edit-inst',
               elem: fx[0],
               edit: ['update'],
               data: [{ id: 'edit', title: '原始节点' }],
@@ -290,6 +302,7 @@ layuiVisualTest.register('security', function (ctx) {
           fixture: '<div></div>',
           setup: function (fx) {
             tree.render({
+              id: 'sec-tree-del-inst',
               elem: fx[0],
               edit: ['del'],
               data: [{ id: 'del', title: 'A &lt; B' }]

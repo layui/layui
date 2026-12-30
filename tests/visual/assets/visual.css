@@ -811,6 +811,7 @@ body[data-vt-running='true'] .sec-case-body {
 
 @media (prefers-reduced-motion: reduce) {
   .sec-case.is-flash {
+    animation: none;
     outline: 2px solid var(--vt-accent);
     outline-offset: 1px;
   }
