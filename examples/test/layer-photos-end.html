@@ -17,12 +17,12 @@
         var ended = 0;
         var started = false;
 
-        function testSyncClose() {
+        function testSyncNavigation() {
           var album = $('#album');
           var closed = 0;
           var opened = 0;
           $('<img>').attr('src', src).appendTo(album);
-          $('<img>').attr('src', src).appendTo(album);
+          $('<img>').attr({ src: src, alt: '第二张' }).appendTo(album);
           layui.layer.photos({
             photos: '#album',
             anim: -1,
@@ -31,13 +31,21 @@
               closed++;
             },
             success: function (layero, index) {
-              if (++opened > 1) return;
+              if (++opened === 1) {
+                // 在 layer.open 返回之前切图，旧层应当立即关闭。
+                layero.find('.layui-layer-photos-next').trigger('click');
+                if (closed === 0) $('#result').text('失败：切图时未关闭第一张');
+                return;
+              }
+              if (opened > 2) return;
               // 直接在回调内关闭，不能等 layer.open 返回。
+              var second = layero.find('img').attr('alt') === '第二张';
               layui.layer.close(index);
               var right = $.Event('keyup', { keyCode: 39 });
               $(document).trigger(right);
               var passed =
-                closed === 1 &&
+                second &&
+                closed === 2 &&
                 !layero[0].parentNode &&
                 !right.isDefaultPrevented();
               $('#result').text(
@@ -64,7 +72,7 @@
               $(document).trigger($.Event('keyup', { keyCode: 27 }));
               $(document).trigger(right);
               var passed = ended === 1 && !right.isDefaultPrevented();
-              if (passed) return testSyncClose();
+              if (passed) return testSyncNavigation();
               $('#result').text('失败：end 调用次数异常或相册仍响应方向键');
             }, 0);
           }
