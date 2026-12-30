@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # npm provenance 签名所需的 OIDC 权限
 
 # 串行发布
 concurrency:
@@ -120,6 +121,6 @@ jobs:
 
       # 发布到 NPM
       - name: Publish to NPM
-        run: npm publish --ignore-scripts --tag ${{ env.NPM_DIST_TAG }}
+        run: npm publish --provenance --ignore-scripts --tag ${{ env.NPM_DIST_TAG }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
