@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>layer.photos 自定义 end 回调回归测试</title>
+    <link rel="stylesheet" href="../../src/css/layui.css" />
+  </head>
+  <body>
+    <p id="result">正在测试…</p>
+    <script src="../../src/layui.js"></script>
+    <script>
+      layui.use(['lay', 'jquery', 'layer'], function () {
+        var $ = layui.$;
+        var src =
+          'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+        var ended = 0;
+        var started = false;
+
+        layui.layer.photos({
+          photos: { data: [{ src: src }, { src: src }] },
+          anim: -1,
+          isOutAnim: false,
+          end: function () {
+            ended++;
+          },
+          success: function () {
+            if (started) return;
+            started = true;
+            // 等弹层返回索引后按 Esc 关闭，再检查右方向键是否仍被相册拦截。
+            setTimeout(function () {
+              var right = $.Event('keyup', { keyCode: 39 });
+              $(document).trigger($.Event('keyup', { keyCode: 27 }));
+              $(document).trigger(right);
+              var passed = ended === 1 && !right.isDefaultPrevented();
+              $('#result').text(
+                passed ? '通过' : '失败：end 调用次数异常或相册仍响应方向键'
+              );
+            }, 0);
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

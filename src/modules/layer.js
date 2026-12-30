@@ -2075,6 +2075,7 @@
     var data = photos.data || [];
     var start = photos.start || 0;
     var success = options.success;
+    var end = options.end;
 
     dict.imgIndex = (start | 0) + 1;
     options.img = options.img || 'img';
@@ -2447,14 +2448,15 @@
                   arr.push('</div>');
                   return arr.join('');
                 })() +
-                '</div>',
-              end: function () {
-                dict.end = true;
-                $(document).off('keyup', dict.keyup);
-              }
+                '</div>'
             },
             options,
             {
+              end: function () {
+                dict.end = true;
+                $(document).off('keyup', dict.keyup);
+                typeof end === 'function' && end.apply(this, arguments);
+              },
               success: function (layero, index, that) {
                 dict.main = layero.find('.layer-layer-photos-main');
                 dict.footer = layero.find('.layui-layer-photos-footer');
