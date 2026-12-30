@@ -67,15 +67,48 @@ window.layuiVisualDom = (function () {
       layui.each(m.cases, function (i, uc) {
         uc.__groupId = m.id;
         section.find('.sec-cases').append(buildCaseCard(m, uc, i));
+        mountActions(uc);
       });
       host.append(section);
     });
 
     layui.each(modules, function (_, m) {
       layui.each(m.cases, function (_, uc) {
-        mountFixtureFor(uc);
+        // 自动用例在执行前才挂载夹具，确保 setup 在批次重置之后运行且不重复渲染销毁实例；手工用例预挂便于直接交互
+        if (uc.manual) mountFixtureFor(uc);
       });
     });
+  }
+
+  function mountActions(uc) {
+    var $ = layui.$;
+    var actions = uc.elem.find('.sec-case-actions').empty();
+    var modId = uc.__groupId;
+    if (uc.action) {
+      actions.append(
+        $('<button type="button" class="layui-btn layui-btn-xs"></button>')
+          .attr('data-vt-action', 'manual')
+          .attr('data-mod', modId)
+          .attr('data-cid', uc.id)
+          .text(uc.action.title)
+      );
+    }
+    actions.append(
+      $(
+        '<button type="button" class="layui-btn layui-btn-primary layui-btn-xs">重跑</button>'
+      )
+        .attr('data-vt-action', 'one')
+        .attr('data-mod', modId)
+        .attr('data-cid', uc.id)
+    );
+    actions.append(
+      $(
+        '<button type="button" class="layui-btn layui-btn-primary layui-btn-xs">锚点</button>'
+      )
+        .attr('data-vt-action', 'anchor')
+        .attr('data-mod', modId)
+        .attr('data-cid', uc.id)
+    );
   }
 
   function buildCaseCard(m, uc, index) {
@@ -118,8 +151,7 @@ window.layuiVisualDom = (function () {
   }
 
   function mountFixtureFor(uc) {
-    var $ = layui.$;
-    uc.elem.find('.sec-case-body, .sec-case-actions').empty();
+    uc.elem.find('.sec-case-body').empty();
     var cache = {};
     uc.ctx = {
       fixtureOnce: function (key) {
@@ -135,34 +167,6 @@ window.layuiVisualDom = (function () {
     if (uc.setup && uc.fixtureElem) {
       uc.setup(uc.fixtureElem, uc.ctx);
     }
-
-    var actions = uc.elem.find('.sec-case-actions');
-    var modId = uc.__groupId;
-    if (uc.action) {
-      actions.append(
-        $('<button type="button" class="layui-btn layui-btn-xs"></button>')
-          .attr('data-vt-action', 'manual')
-          .attr('data-mod', modId)
-          .attr('data-cid', uc.id)
-          .text(uc.action.title)
-      );
-    }
-    actions.append(
-      $(
-        '<button type="button" class="layui-btn layui-btn-primary layui-btn-xs">重跑</button>'
-      )
-        .attr('data-vt-action', 'one')
-        .attr('data-mod', modId)
-        .attr('data-cid', uc.id)
-    );
-    actions.append(
-      $(
-        '<button type="button" class="layui-btn layui-btn-primary layui-btn-xs">锚点</button>'
-      )
-        .attr('data-vt-action', 'anchor')
-        .attr('data-mod', modId)
-        .attr('data-cid', uc.id)
-    );
   }
 
   function buildBox(uc, html) {
@@ -191,6 +195,31 @@ window.layuiVisualDom = (function () {
     return box;
   }
 
+  // 判断夹具盒是否有可见内容：先走纯 DOM 文本避免布局抖动，再检查非脚本元素高度
+  function hasFixtureContent(elem) {
+    function walkText(node) {
+      for (var i = 0; i < node.childNodes.length; i++) {
+        var child = node.childNodes[i];
+        if (child.nodeType === 3 && /\S/.test(child.nodeValue)) return true;
+        if (
+          child.nodeType === 1 &&
+          !/^(SCRIPT|STYLE|LINK)$/.test(child.tagName) &&
+          walkText(child)
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (walkText(elem)) return true;
+    var nodes = elem.querySelectorAll('*');
+    for (var j = 0; j < nodes.length; j++) {
+      if (/^(SCRIPT|STYLE|LINK)$/.test(nodes[j].tagName)) continue;
+      if (nodes[j].getBoundingClientRect().height > 0) return true;
+    }
+    return false;
+  }
+
   function paintOne(uc) {
     var $ = layui.$;
     var label =
@@ -203,6 +232,12 @@ window.layuiVisualDom = (function () {
             : '待运行';
     uc.elem.attr('data-state', uc.state);
     uc.elem.find('.sec-case-state').text(label);
+    // 仅在执行结束后清理未使用的占位夹具（如 body 弹层用例或闲置初始盒），避免隐藏态影响组件测量；下次执行由 mountFixture 重建
+    if (uc.state !== 'pending') {
+      uc.elem.find('.sec-case-body > .sec-fixture').each(function () {
+        if (!hasFixtureContent(this)) $(this).remove();
+      });
+    }
     var box = uc.elem.find('.sec-case-detail');
     if (uc.state === 'pending') {
       box.prop('hidden', true).empty();

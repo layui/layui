@@ -19,14 +19,12 @@ layuiVisualTest.register('security', function (ctx) {
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" data-note="a&amp;b"/></svg>';
 
   var RELATIVE_SVG = '../assets/fixtures/relative-image.svg';
+  var photosSeq = 0;
 
-  function closePhotosViewer() {
-    layer.closeAll('loading');
-    document.querySelectorAll('#layui-layer-photos').forEach(function (el) {
-      var wrapper = el.closest('.layui-layer');
-      var times = wrapper ? Number(wrapper.getAttribute('times')) : 0;
-      if (times) layer.close(times);
-    });
+  // 每次调用生成唯一浮层 id，避免 layer 对同 id 去重及旧轮询关闭新批次的浮层
+  function nextPhotosId(prefix) {
+    photosSeq++;
+    return prefix + '-' + photosSeq;
   }
 
   function waitForPhotosRoot(matchSrc, layerId, timeout) {
@@ -70,7 +68,9 @@ layuiVisualTest.register('security', function (ctx) {
           anchors: ['layer.js#photos', 'lay.escape'],
           fixture: '<div></div>',
           run: function () {
+            var layerId = nextPhotosId('sec-photos-alt-escape');
             layer.photos({
+              id: layerId,
               photos: {
                 title: '',
                 id: 1,
@@ -78,27 +78,33 @@ layuiVisualTest.register('security', function (ctx) {
                 data: [{ src: SECURE_SVG, alt: PAYLOAD.text, pid: 'clean' }]
               }
             });
-            var root = document.getElementById('layui-layer-photos');
-            var results;
-            try {
-              results = judge([
-                assert.attr(
-                  root,
-                  '.layer-layer-photos-main img',
-                  'alt',
-                  PAYLOAD.text
-                ),
-                assert.text(
-                  root,
-                  '.layui-layer-photos-footer h3',
-                  PAYLOAD.text
-                ),
-                assert.none(root, '.layui-layer-photos-footer h3 img')
-              ]);
-            } finally {
-              closePhotosViewer();
-            }
-            return results;
+            return waitForPhotosRoot(SECURE_SVG, layerId).then(function (root) {
+              if (!root) {
+                layer.closeAll('loading');
+                return {
+                  passed: false,
+                  detail: '相册浮层未在限时内挂载（图片预加载失败或超时）'
+                };
+              }
+              try {
+                return judge([
+                  assert.attr(
+                    root,
+                    '.layer-layer-photos-main img',
+                    'alt',
+                    PAYLOAD.text
+                  ),
+                  assert.text(
+                    root,
+                    '.layui-layer-photos-footer h3',
+                    PAYLOAD.text
+                  ),
+                  assert.none(root, '.layui-layer-photos-footer h3 img')
+                ]);
+              } finally {
+                closePhotosLayer(root);
+              }
+            });
           }
         },
         {
@@ -107,7 +113,9 @@ layuiVisualTest.register('security', function (ctx) {
           anchors: ['layer.js#photos', 'lay.escape'],
           fixture: '<div></div>',
           run: function () {
+            var layerId = nextPhotosId('sec-photos-pid-escape');
             layer.photos({
+              id: layerId,
               photos: {
                 title: '',
                 id: 1,
@@ -121,23 +129,29 @@ layuiVisualTest.register('security', function (ctx) {
                 ]
               }
             });
-            var root = document.getElementById('layui-layer-photos');
-            var results;
-            try {
-              results = judge([
-                assert.attr(
-                  root,
-                  '.layer-layer-photos-main img',
-                  'layer-pid',
-                  PAYLOAD.attr
-                ),
-                assert.count(root, '.layer-layer-photos-main img', 1),
-                assert.none(root, '.layer-layer-photos-main [onerror]')
-              ]);
-            } finally {
-              closePhotosViewer();
-            }
-            return results;
+            return waitForPhotosRoot(SECURE_SVG, layerId).then(function (root) {
+              if (!root) {
+                layer.closeAll('loading');
+                return {
+                  passed: false,
+                  detail: '相册浮层未在限时内挂载（图片预加载失败或超时）'
+                };
+              }
+              try {
+                return judge([
+                  assert.attr(
+                    root,
+                    '.layer-layer-photos-main img',
+                    'layer-pid',
+                    PAYLOAD.attr
+                  ),
+                  assert.count(root, '.layer-layer-photos-main img', 1),
+                  assert.none(root, '.layer-layer-photos-main [onerror]')
+                ]);
+              } finally {
+                closePhotosLayer(root);
+              }
+            });
           }
         },
         {
@@ -148,8 +162,9 @@ layuiVisualTest.register('security', function (ctx) {
           run: function () {
             // id 需自定义：相册浮层默认 id 固定，layer 对同 id 弹层去重，
             // 并行异步用例会互相阻塞挂载
+            var layerId = nextPhotosId('sec-photos-quoted');
             layer.photos({
-              id: 'sec-photos-quoted',
+              id: layerId,
               photos: {
                 title: '',
                 id: 1,
@@ -159,7 +174,7 @@ layuiVisualTest.register('security', function (ctx) {
             });
             // data URI 的图片解码为异步完成，浮层在预加载回调中挂载，
             // 轮询等待挂载完成后再断言
-            return waitForPhotosRoot(QUOTED_DATA, 'sec-photos-quoted').then(
+            return waitForPhotosRoot(QUOTED_DATA, layerId).then(
               function (root) {
                 if (!root) {
                   layer.closeAll('loading');
@@ -192,7 +207,9 @@ layuiVisualTest.register('security', function (ctx) {
           anchors: ['layer.js#photos', 'lay.js#isSafeUrl'],
           fixture: '<div></div>',
           run: function () {
+            var layerId = nextPhotosId('sec-photos-safe-scheme');
             layer.photos({
+              id: layerId,
               photos: {
                 title: '',
                 id: 1,
@@ -200,17 +217,23 @@ layuiVisualTest.register('security', function (ctx) {
                 data: [{ src: SECURE_SVG, alt: 'clean-alt', pid: 'clean' }]
               }
             });
-            var root = document.getElementById('layui-layer-photos');
-            var results;
-            try {
-              results = judge([
-                assert.count(root, '.layer-layer-photos-main img', 1),
-                assert.none(root, '.layui-layer-photos-footer a')
-              ]);
-            } finally {
-              closePhotosViewer();
-            }
-            return results;
+            return waitForPhotosRoot(SECURE_SVG, layerId).then(function (root) {
+              if (!root) {
+                layer.closeAll('loading');
+                return {
+                  passed: false,
+                  detail: '相册浮层未在限时内挂载（图片预加载失败或超时）'
+                };
+              }
+              try {
+                return judge([
+                  assert.count(root, '.layer-layer-photos-main img', 1),
+                  assert.none(root, '.layui-layer-photos-footer a')
+                ]);
+              } finally {
+                closePhotosLayer(root);
+              }
+            });
           }
         },
         {
@@ -221,8 +244,9 @@ layuiVisualTest.register('security', function (ctx) {
           run: function () {
             // id 需自定义：相册浮层默认 id 固定，layer 对同 id 弹层去重，
             // 并行异步用例会互相阻塞挂载
+            var layerId = nextPhotosId('sec-photos-relative');
             layer.photos({
-              id: 'sec-photos-relative',
+              id: layerId,
               photos: {
                 title: '',
                 id: 1,
@@ -232,7 +256,7 @@ layuiVisualTest.register('security', function (ctx) {
             });
             // 相对地址需经网络加载，浮层在预加载回调中异步挂载，
             // 轮询等待挂载完成后再断言
-            return waitForPhotosRoot(RELATIVE_SVG, 'sec-photos-relative').then(
+            return waitForPhotosRoot(RELATIVE_SVG, layerId).then(
               function (root) {
                 if (!root) {
                   layer.closeAll('loading');
@@ -264,39 +288,49 @@ layuiVisualTest.register('security', function (ctx) {
           title: 'DOM 模式下页面图片的 alt 同样按纯文本渲染',
           anchors: ['layer.js#photos', 'layer.js#pushData'],
           fixture: '<div id="sec-album"></div>',
-          setup: function (fx) {
+          setup: function (fx, ctx) {
             var album = fx.find('#sec-album');
             // 属性以 attr 方式写入，保证 fixture 自身不引入注入
             $('<img>')
-              .attr('src', SECURE_SVG)
+              .attr('src', RELATIVE_SVG)
               .attr('alt', PAYLOAD.text)
               .attr('layer-pid', 'clean')
+              .css({ width: '96px', height: '72px' })
               .appendTo(album);
-            layer.photos({ photos: '#sec-album' });
+            ctx.caseState.photosId = nextPhotosId('sec-photos-dom-alt');
+            layer.photos({ id: ctx.caseState.photosId, photos: '#sec-album' });
           },
-          run: function (fx) {
+          run: function (fx, ctx) {
             fx.find('#sec-album img').trigger('click');
-            var root = document.getElementById('layui-layer-photos');
-            var results;
-            try {
-              results = judge([
-                assert.attr(
-                  root,
-                  '.layer-layer-photos-main img',
-                  'alt',
-                  PAYLOAD.text
-                ),
-                assert.text(
-                  root,
-                  '.layui-layer-photos-footer h3',
-                  PAYLOAD.text
-                ),
-                assert.none(root, '.layui-layer-photos-footer h3 img')
-              ]);
-            } finally {
-              closePhotosViewer();
-            }
-            return results;
+            return waitForPhotosRoot(RELATIVE_SVG, ctx.caseState.photosId).then(
+              function (root) {
+                if (!root) {
+                  layer.closeAll('loading');
+                  return {
+                    passed: false,
+                    detail: '相册浮层未在限时内挂载（图片预加载失败或超时）'
+                  };
+                }
+                try {
+                  return judge([
+                    assert.attr(
+                      root,
+                      '.layer-layer-photos-main img',
+                      'alt',
+                      PAYLOAD.text
+                    ),
+                    assert.text(
+                      root,
+                      '.layui-layer-photos-footer h3',
+                      PAYLOAD.text
+                    ),
+                    assert.none(root, '.layui-layer-photos-footer h3 img')
+                  ]);
+                } finally {
+                  closePhotosLayer(root);
+                }
+              }
+            );
           }
         },
         {
