@@ -8,6 +8,9 @@ on:
 jobs:
   publish-npm:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance 签名所需的 OIDC 权限
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
@@ -24,6 +27,6 @@ jobs:
           else
             echo "tag=latest" >> "$GITHUB_OUTPUT"
           fi
-      - run: npm publish --tag ${{ steps.dist_tag.outputs.tag }}
+      - run: npm publish --provenance --tag ${{ steps.dist_tag.outputs.tag }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
