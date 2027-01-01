@@ -112,6 +112,32 @@ layuiVisualTest.register('regression', function (h) {
             tpl.remove();
             return result;
           }
+        },
+        {
+          id: 'export-cells',
+          title: '导出时保留 0，且内容中的逗号和双引号不影响分列',
+          anchors: ['table.exportFile'],
+          run: function () {
+            var file = '';
+            var proto = HTMLAnchorElement.prototype;
+            var click = proto.click;
+            // 读取导出内容，不触发下载
+            proto.click = function () {
+              file = decodeURIComponent(this.href).split('\ufeff')[1];
+            };
+
+            try {
+              table.exportFile(['商品', '价格, 元'], [['显示器 27"', 0]]);
+            } finally {
+              proto.click = click;
+            }
+
+            var lines = file.split('\r\n');
+            return judge([
+              assert.truthy(lines[0] === '"商品","价格, 元"', '表头'),
+              assert.truthy(lines[1] === '"显示器 27""","0"', '内容')
+            ]);
+          }
         }
       ]
     }

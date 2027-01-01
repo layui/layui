@@ -4132,20 +4132,26 @@ layui.define(
             var dataTotal = [];
             var fieldsIsHide = {};
 
+            // 转为 CSV 单元格，避免内容中的「逗号」和「双引号」导致异常分隔
+            var toCell = function (value) {
+              if (value === undefined || value === null) value = '';
+              return '"' + String(value).replace(/"/g, '""') + '"';
+            };
+
             // 表头和表体
             layui.each(data, function (i1, item1) {
               var vals = [];
               if (typeof id === 'object') {
                 // 若 id 参数直接为表头数据
                 layui.each(id, function (i, item) {
-                  i1 == 0 && dataTitle.push(item || '');
+                  i1 == 0 && dataTitle.push(toCell(item));
                 });
                 layui.each(
                   layui.isArray(item1)
                     ? $.extend([], item1)
                     : table.clearCacheKey(item1),
                   function (i2, item2) {
-                    vals.push('"' + (item2 || '') + '"');
+                    vals.push(toCell(item2));
                   }
                 );
               } else {
@@ -4168,7 +4174,7 @@ layui.define(
 
                     i1 == 0 &&
                       dataTitle.push(
-                        item3.fieldTitle || item3.title || item3.field || ''
+                        toCell(item3.fieldTitle || item3.title || item3.field)
                       );
 
                     // 解析内容
@@ -4188,13 +4194,10 @@ layui.define(
                       }
                     });
 
-                    // 异常处理
-                    content = content.replace(/"/g, '""'); // 避免内容存在「双引号」导致异常分隔
                     // content += '\t'; // 加「水平制表符」 避免内容被转换格式
-                    content = '"' + content + '"'; // 避免内容存在「逗号」导致异常分隔
 
                     // 插入内容
-                    vals.push(content);
+                    vals.push(toCell(content));
                   } else if (item3.field && item3.type !== 'normal') {
                     // https://gitee.com/layui/layui/issues/I8PHCR
                     if (i1 == 0) fieldsIsHide[item3.field] = true;
@@ -4207,8 +4210,7 @@ layui.define(
             // 表合计
             thatTable &&
               layui.each(thatTable.dataTotal, function (i, o) {
-                fieldsIsHide[o.field] ||
-                  dataTotal.push('"' + (o.total || '') + '"');
+                fieldsIsHide[o.field] || dataTotal.push(toCell(o.total));
               });
 
             return (
