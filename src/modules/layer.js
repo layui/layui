@@ -1158,6 +1158,18 @@
       layero = that.layero,
       config = that.config;
     that.openLayer();
+
+    // success 中可能立即关闭弹层，需先注册关闭回调
+    config.end && (ready.end[that.index] = config.end);
+    config.beforeEnd &&
+      (ready.beforeEnd[that.index] = $.proxy(
+        config.beforeEnd,
+        config,
+        layero,
+        that.index,
+        that
+      ));
+
     if (config.type == 2) {
       layero.find('iframe').each(function () {
         var iframe = $(this);
@@ -1265,16 +1277,6 @@
         }, 100);
       }
     });
-
-    config.end && (ready.end[that.index] = config.end);
-    config.beforeEnd &&
-      (ready.beforeEnd[that.index] = $.proxy(
-        config.beforeEnd,
-        config,
-        layero,
-        that.index,
-        that
-      ));
   };
 
   // for ie6 恢复 select
@@ -1898,7 +1900,12 @@
     return cache.skin ? ' ' + cache.skin + ' ' + cache.skin + '-' + type : '';
   };
 
-  // 仿系统 prompt
+  /**
+   * 打开输入层，设置初始值并聚焦后调用 success(layero, index, that)。
+   * @param {Object|Function} [options] 默认显示单行文本框，也可直接传入确认回调。
+   * @param {Function} [yes] 确认时接收输入值、弹层索引和输入框。
+   * @returns {number} 弹层索引。
+   */
   layer.prompt = function (options, yes) {
     var style = '';
     var placeholder = '';
@@ -1951,7 +1958,6 @@
           })();
 
     var success = options.success;
-    delete options.success;
 
     return layer.open(
       $.extend(
@@ -1961,11 +1967,6 @@
           content: content,
           skin: 'layui-layer-prompt' + skin('prompt'),
           maxWidth: win.width(),
-          success: function (layero) {
-            prompt = layero.find('.layui-layer-input');
-            prompt.val(options.value || '').focus();
-            typeof success === 'function' && success(layero);
-          },
           resize: false,
           yes: function (index) {
             var value = prompt.val();
@@ -1982,20 +1983,29 @@
             }
           }
         },
-        options
+        options,
+        {
+          success: function (layero, index, that) {
+            prompt = layero.find('.layui-layer-input');
+            prompt.val(options.value || '').focus();
+            typeof success === 'function' && success(layero, index, that);
+          }
+        }
       )
     );
   };
 
-  // tab 层
+  /**
+   * 打开选项卡层，绑定切换事件后调用 success(layero, index, that)。
+   * @param {Object} [options] 通过 tab 提供选项卡，change 接收切换后的选项卡下标。
+   * @returns {number} 弹层索引，与选项卡下标不同。
+   */
   layer.tab = function (options) {
     options = options || {};
 
     var tab = options.tab || {};
     var THIS = 'layui-this';
     var success = options.success;
-
-    delete options.success;
 
     return layer.open(
       $.extend(
@@ -2037,8 +2047,11 @@
               }
               return str;
             })() +
-            '</ul>',
-          success: function (layero) {
+            '</ul>'
+        },
+        options,
+        {
+          success: function (layero, layerIndex, that) {
             var btn = layero.find('.layui-layer-title').children();
             var main = layero.find('.layui-layer-tabmain').children();
             btn.on('mousedown', function (e) {
@@ -2049,15 +2062,21 @@
               main.eq(index).show().siblings().hide();
               typeof options.change === 'function' && options.change(index);
             });
-            typeof success === 'function' && success(layero);
+            typeof success === 'function' && success(layero, layerIndex, that);
           }
-        },
-        options
+        }
       )
     );
   };
 
-  // 图片层
+  /**
+   * 打开相册，或在指定容器上绑定图片点击事件。每次成功打开图片层时，
+   * 先调用 tab，再调用 success(layero, index, that)，包括切换图片时。
+   * @param {Object} options 通过 photos 提供相册数据、选择器或 jQuery 对象。
+   * @param {boolean} [loop] 内部使用，标记已绑定的容器。
+   * @param {boolean} [key] 内部使用，切换图片时禁用动画。
+   * @returns {number|undefined} 数据列表为空时返回提示层索引，否则不返回图片层索引。
+   */
   layer.photos = function (options, loop, key) {
     var dict = {};
 
@@ -2081,10 +2100,10 @@
     var data = photos.data || [];
     var start = photos.start || 0;
     var success = options.success;
+    var end = options.end;
 
     dict.imgIndex = (start | 0) + 1;
     options.img = options.img || 'img';
-    delete options.success;
 
     // 若 options.photos 不是一个对象
     if (!isObject) {
@@ -2305,6 +2324,8 @@
 
     // 图片预加载
     function loadImage(url, callback, error) {
+      // 空地址也可能满足 complete。只排除 ASCII 空白，全角空格等可作文件名。
+      if (!url || /^[\t\n\f\r ]+$/.test(url)) return error();
       var img = new Image();
       img.src = url;
       if (img.complete) {
@@ -2337,7 +2358,7 @@
         if (key) options.anim = -1;
 
         // 弹出图片层
-        dict.index = layer.open(
+        layer.open(
           $.extend(
             {
               type: 1,
@@ -2452,21 +2473,26 @@
                   arr.push('</div>');
                   return arr.join('');
                 })() +
-                '</div>',
+                '</div>'
+            },
+            options,
+            {
+              end: function () {
+                dict.end = true;
+                $(document).off('keyup', dict.keyup);
+                typeof end === 'function' && end.apply(this, arguments);
+              },
               success: function (layero, index, that) {
+                // 回调中可能立即切图，此时 layer.open 尚未返回。
+                dict.index = index;
                 dict.main = layero.find('.layer-layer-photos-main');
                 dict.footer = layero.find('.layui-layer-photos-footer');
                 dict.imgElem = dict.main.children('img');
                 dict.event(layero, index, that);
                 options.tab && options.tab(data[start], layero);
-                typeof success === 'function' && success(layero);
-              },
-              end: function () {
-                dict.end = true;
-                $(document).off('keyup', dict.keyup);
+                typeof success === 'function' && success(layero, index, that);
               }
-            },
-            options
+            }
           )
         );
       },

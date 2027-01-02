@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>layer.photos 自定义 end 回调回归测试</title>
+    <link rel="stylesheet" href="../../src/css/layui.css" />
+  </head>
+  <body>
+    <div id="album" hidden></div>
+    <p id="result">正在测试…</p>
+    <script src="../../src/layui.js"></script>
+    <script>
+      layui.use(['lay', 'jquery', 'layer'], function () {
+        var $ = layui.$;
+        var src =
+          'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+        var ended = 0;
+        var started = false;
+
+        function testSyncNavigation() {
+          var album = $('#album');
+          var closed = 0;
+          var opened = 0;
+          $('<img>').attr('src', src).appendTo(album);
+          $('<img>').attr({ src: src, alt: '第二张' }).appendTo(album);
+          layui.layer.photos({
+            photos: '#album',
+            anim: -1,
+            isOutAnim: false,
+            end: function () {
+              closed++;
+            },
+            success: function (layero, index) {
+              if (++opened === 1) {
+                // 在 layer.open 返回之前切图，旧层应当立即关闭。
+                layero.find('.layui-layer-photos-next').trigger('click');
+                if (closed === 0) $('#result').text('失败：切图时未关闭第一张');
+                return;
+              }
+              if (opened > 2) return;
+              // 直接在回调内关闭，不能等 layer.open 返回。
+              var second = layero.find('img').attr('alt') === '第二张';
+              layui.layer.close(index);
+              var right = $.Event('keyup', { keyCode: 39 });
+              $(document).trigger(right);
+              var passed =
+                second &&
+                closed === 2 &&
+                !layero[0].parentNode &&
+                !right.isDefaultPrevented();
+              $('#result').text(
+                passed ? '通过' : '失败：在 success 内关闭相册后未正确清理'
+              );
+            }
+          });
+          album.find('img').first().trigger('click');
+        }
+
+        layui.layer.photos({
+          photos: { data: [{ src: src }, { src: src }] },
+          anim: -1,
+          isOutAnim: false,
+          end: function () {
+            ended++;
+          },
+          success: function () {
+            if (started) return;
+            started = true;
+            // 等弹层返回索引后按 Esc 关闭，再检查右方向键是否仍被相册拦截。
+            setTimeout(function () {
+              var right = $.Event('keyup', { keyCode: 39 });
+              $(document).trigger($.Event('keyup', { keyCode: 27 }));
+              $(document).trigger(right);
+              var passed = ended === 1 && !right.isDefaultPrevented();
+              if (passed) return testSyncNavigation();
+              $('#result').text('失败：end 调用次数异常或相册仍响应方向键');
+            }, 0);
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
