@@ -7,6 +7,8 @@ const concat = require('gulp-concat');
 const replace = require('gulp-replace');
 const header = require('gulp-header');
 const sourcemaps = require('gulp-sourcemaps');
+const MagicString = require('magic-string').default;
+const applySourceMap = require('vinyl-sourcemaps-apply');
 const zip = require('gulp-zip');
 const del = require('del');
 const minimist = require('minimist');
@@ -64,33 +66,31 @@ const dest = './dist';
 const js = () => {
   let src = config.jsEntry;
   return gulp
-    .src(src)
+    .src(src, { base: './src' })
     .pipe(sourcemaps.init())
-    .pipe(replace(config.cspFlagPattern, 'false'))
-    .pipe(sourcemaps.identityMap())
+    .pipe(replaceWithSourceMap(config.cspFlagPattern, 'false'))
     .pipe(concat('layui.js', { newLine: '' }))
     .pipe(uglify(config.uglifyOptions))
     .pipe(header(config.comment))
     .pipe(validateBundle('js'))
-    .pipe(sourcemaps.write('.'))
+    .pipe(sourcemaps.write('.', { sourceRoot: '../src' }))
     .pipe(gulp.dest(dest));
 };
 
 // csp js
 const csp = () => {
   let src = config.jsEntry;
-  // CSP 映射以预编译后的源码为基准
+  // 替换时生成中间映射，最终定位到原始 src 源码
   return gulp
-    .src(src)
-    .pipe(replace(/^[\s\S]*$/g, precompileLaytplBlocks))
-    .pipe(replace(config.cspFlagPattern, 'true'))
+    .src(src, { base: './src' })
     .pipe(sourcemaps.init())
-    .pipe(sourcemaps.identityMap())
+    .pipe(precompileLaytplBlocks())
+    .pipe(replaceWithSourceMap(config.cspFlagPattern, 'true'))
     .pipe(concat('layui.csp.js', { newLine: '' }))
     .pipe(uglify(config.uglifyOptions))
     .pipe(header(config.comment))
     .pipe(validateBundle('csp'))
-    .pipe(sourcemaps.write('.'))
+    .pipe(sourcemaps.write('.', { sourceRoot: '../src' }))
     .pipe(gulp.dest(dest));
 };
 
@@ -237,14 +237,71 @@ function precompileLaytplBlock(match, indent, name, tagStyle, block) {
   ].join('\n');
 }
 
-function precompileLaytplBlocks(source) {
+/**
+ * 替换源码并合成映射，未编辑字符保留原始行列位置。
+ * 生成的替换内容映射到匹配起点，不伪造模板语句的逐行对应关系。
+ */
+function replaceWithSourceMap(pattern, replacement) {
+  return new Transform({
+    objectMode: true,
+    transform(file, encoding, callback) {
+      if (file.isNull()) {
+        callback(null, file);
+        return;
+      }
+      if (file.isStream()) {
+        callback(new Error('source map replacement does not support streams'));
+        return;
+      }
+
+      try {
+        const source = file.contents.toString();
+        const edited = new MagicString(source);
+        let changed = false;
+        source.replace(pattern, (...args) => {
+          const match = args[0];
+          const offset = args[args.length - 2];
+          const content =
+            typeof replacement === 'function'
+              ? replacement(...args)
+              : replacement;
+          if (content !== match) {
+            edited.overwrite(offset, offset + match.length, content);
+            changed = true;
+          }
+          return match;
+        });
+
+        if (changed || !file.sourceMap || !file.sourceMap.mappings) {
+          const filename = file.relative.replace(/\\/g, '/');
+          const map = edited.generateMap({
+            source: filename,
+            includeContent: true,
+            hires: true
+          });
+          // 单独设置 file，避免 source 的 modules 路径被折算掉
+          map.file = filename;
+          applySourceMap(file, map.toString());
+        }
+        if (changed) {
+          file.contents = Buffer.from(edited.toString());
+        }
+        callback(null, file);
+      } catch (err) {
+        callback(err);
+      }
+    }
+  });
+}
+
+function precompileLaytplBlocks() {
   // 正则分组说明：
   // 1. `(^[ \t]*)` 捕获起始标记缩进，确保结束标记位于同一缩进层级。
   // 2. `([A-Za-z_$][\w$]*)` 捕获模板变量名，并要求是合法 JS 标识符。
   // 3. `(legacy|modern)?` 捕获可选标签风格，未写时默认 legacy。
   // 4. `([\s\S]*?)` 非贪婪捕获标记块内容，支持跨行模板定义。
   // 5. `\1` / `\2` 要求结束标记缩进和变量名与起始标记一致，避免误配嵌套块。
-  return source.replace(
+  return replaceWithSourceMap(
     /(^[ \t]*)\/\/ laytpl-precompile:start ([A-Za-z_$][\w$]*)(?: (legacy|modern))?\n([\s\S]*?)\n\1\/\/ laytpl-precompile:end \2/gm,
     precompileLaytplBlock
   );

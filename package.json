@@ -60,7 +60,9 @@
     "gulp-zip": "^5.1.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.8",
+    "magic-string": "^1.5.4",
     "minimist": "^1.2.8",
-    "prettier": "^3.9.1"
+    "prettier": "^3.9.1",
+    "vinyl-sourcemaps-apply": "^0.2.1"
   }
 }
