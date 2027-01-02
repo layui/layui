@@ -992,8 +992,12 @@
       'padding-right': config.closeBtn ? '30px' : ''
     });
     layero.css({
-      left: goal.tipLeft - (config.fixed ? win.scrollLeft() : 0),
-      top: goal.tipTop - (config.fixed ? win.scrollTop() : 0)
+      left: config.fixed
+        ? ready.roundByDPR(goal.tipLeft - win.scrollLeft())
+        : goal.tipLeft,
+      top: config.fixed
+        ? ready.roundByDPR(goal.tipTop - win.scrollTop())
+        : goal.tipTop
     });
   };
 
@@ -1371,16 +1375,28 @@
     return deferred.promise();
   };
 
+  // fixed 自动坐标对齐设备像素，避免动画后悬停重绘偏移（#1471）
+  ready.roundByDPR = function (value) {
+    var pixelRatio = window.devicePixelRatio || 1;
+    return Math.round(value * pixelRatio) / pixelRatio;
+  };
+
   ready.updatePosition = function (layero, config) {
     var area = [layero.outerWidth(), layero.outerHeight()];
     var coords = {
       offsetTop: (win.height() - area[1]) / 2,
       offsetLeft: (win.width() - area[0]) / 2
     };
+    var autoTop = true;
+    var autoLeft = true;
 
     if (typeof config.offset === 'object') {
       coords.offsetTop = config.offset[0];
-      coords.offsetLeft = config.offset[1] || coords.offsetLeft;
+      autoTop = false;
+      var offsetLeft = config.offset[1];
+      autoLeft =
+        offsetLeft === undefined || offsetLeft === null || offsetLeft === '';
+      coords.offsetLeft = autoLeft ? coords.offsetLeft : offsetLeft;
     } else if (config.offset !== 'auto') {
       if (config.offset === 't') {
         // 上
@@ -1412,6 +1428,7 @@
         coords.offsetLeft = win.width() - area[0];
       } else {
         coords.offsetTop = config.offset;
+        autoTop = false;
       }
     }
 
@@ -1431,9 +1448,15 @@
       coords.offsetTop =
         win.height() - (layero.find(doms[1]).outerHeight() || 0);
       coords.offsetLeft = layero.css('left');
+    } else if (config.fixed) {
+      // 只对齐 fixed 定位的自动轴，显式坐标保持原行为
+      if (autoTop) {
+        coords.offsetTop = ready.roundByDPR(coords.offsetTop);
+      }
+      if (autoLeft) {
+        coords.offsetLeft = ready.roundByDPR(coords.offsetLeft);
+      }
     }
-
-    // 设置坐标
     layero.css({
       top: coords.offsetTop,
       left: coords.offsetLeft
