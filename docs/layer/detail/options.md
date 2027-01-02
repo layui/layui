@@ -207,7 +207,10 @@ function roundByDPR(value) {
   return Math.round(value * dpr) / dpr;
 }
 
-offset: [roundByDPR(106.5) + 'px', roundByDPR(120.6) + 'px']
+layer.open({
+  // …
+  offset: [roundByDPR(106.5) + 'px', roundByDPR(120.6) + 'px']
+});
 ```
 
 </td>
